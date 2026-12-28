@@ -142,7 +142,7 @@ test('XML: arrows are attached to boxes, ids are unique and text is escaped', ()
 });
 
 // ---------- Into a deck ----------
-const run = (code) => runStep(code, []);
+const run = (code) => runStep(code, code.match(/onSlide: '([^']+)'/)?.slice(1) || []);
 const SPEC = "type: 'flow', nodes: [{ id: 'a', label: 'Start' }, { id: 'b', label: 'End' }], links: [{ from: 'a', to: 'b' }]";
 
 test('drawDiagram replaces the slide in place and keeps what was on it', async () => {

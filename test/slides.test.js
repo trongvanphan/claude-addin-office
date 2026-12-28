@@ -78,3 +78,78 @@ test('Claude gets the text, the note and the pictures together', () => {
   assert.deepEqual(toolContent({ ok: true }).content, [{ type: 'text', text: 'undefined' }]);
   assert.equal(toolContent({ ok: false, error: 'No' }).isError, true);
 });
+
+// ---------- Restore ----------
+const titles = async (deck) => Promise.all(deck.slides.map(async (_, n) => (await deck.xml(n)).match(/<a:t>([^<]*)/)?.[1] || ''));
+const DRAW = (id) => `return await drawDiagram({ onSlide: '${id}', replaces: ['2'], type: 'flow', nodes: [{ id: 1, label: 'Drawn' }] })`;
+const DELETE = (...list) => `await PowerPoint.run(async (c) => { ${list.map((id) => `c.presentation.slides.getItem('${id}').delete();`).join(' ')} await c.sync(); })`;
+const ADD = "await PowerPoint.run(async (c) => { c.presentation.slides.add({}); await c.sync(); })";
+
+async function turn(steps, { between } = {}) {
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  for (const [code, edits] of steps) {
+    await undo.before(edits);
+    const r = await runStep(code, edits);
+    await undo.after();
+    assert.equal(r.ok, true, r.error);
+    await between?.();
+  }
+  return undo;
+}
+
+test('restore puts changed, replaced and deleted slides back in place and removes added ones', async () => {
+  const deck = await deckOf(['A', 'B', 'C', 'D', 'E']);
+  const original = await Promise.all(deck.slides.map((_, n) => deck.xml(n)));
+  const undo = await turn([
+    [setText('256#', 'A2'), ['256#']],
+    [DRAW('257#'), ['257#']],
+    [DELETE('258#', '259#'), ['258#', '259#']],
+    [ADD, []],
+  ]);
+  assert.deepEqual(await titles(deck), ['A2', 'Drawn', 'E', '']);
+  assert.equal(undo.any, true);
+  assert.equal(await undo.restore(), 4);
+  assert.deepEqual(await Promise.all(deck.slides.map((_, n) => deck.xml(n))), original);
+  assert.equal(undo.any, false);
+});
+
+test('restore covers a slide that was changed twice and the first slide of the deck', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = await turn([[setText('256#', 'A2'), ['256#']], [DELETE('256#'), ['256#']]]);
+  assert.deepEqual(await titles(deck), ['B']);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B']);
+});
+
+test('restore keeps slides that the user added or changed meanwhile', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  let once = true;
+  const undo = await turn([[DRAW('257#'), ['257#']], [setText('256#', 'A2'), ['256#']]], {
+    between: async () => { if (once) { once = false; await runStep(ADD, []); await runStep(setText('258#', 'mine'), ['258#']); } },
+  });
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'mine', '']);
+});
+
+test('restore says when there is no copy', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  const undo = await turn([[DELETE('257#'), []]]); // Claude did not name the slide
+  assert.equal(undo.lost, 1);
+  assert.equal(undo.any, false);
+
+  // Drawing on a slide without naming it is refused, because it replaces the slide.
+  assert.match((await runStep(DRAW('256#'), [])).error, /onSlide in "edits"/);
+  assert.deepEqual(await titles(deck), ['A', 'C']);
+
+  await deckOf(['A'], { version: 5 });
+  assert.equal((await turn([[setText('256#', 'x'), ['256#']]])).any, false);
+});
+
+test('restore can be tried again when it stops halfway', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = await turn([[setText('256#', 'A2'), ['256#']], [setText('257#', 'B2'), ['257#']]]);
+  deck.failInsert = 2;
+  await assert.rejects(undo.restore(), /GeneralException/);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B']);
+});

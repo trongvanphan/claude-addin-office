@@ -34,3 +34,59 @@ test('a diagram step draws on the slide, and nothing can be sent elsewhere', opt
   assert.equal(await pane.ev("document.querySelectorAll('.bot img').length"), 0);
   assert.deepEqual(pane.problems, []);
 });
+
+const TITLES = "Promise.all(deck.slides.map(async (_, n) => (await deck.xml(n)).match(/<a:t>([^<]*)/)?.[1] || ''))";
+const setTitle = (id, value) => `await PowerPoint.run(async (c) => { const s = c.presentation.slides.getItem('${id}').shapes; s.load('items'); await c.sync(); s.items[0].textFrame.textRange.text = '${value}'; await c.sync(); })`;
+
+test('Restore puts the slides back, and Claude is told with the next message', options, async (t) => {
+  const asked = [];
+  const pane = await openPane({
+    files: [await slideFile('One'), await slideFile('Two')],
+    async run({ text, send, callPane }) {
+      asked.push(text);
+      const id = `s${asked.length}`;
+      if (text === 'change') {
+        await callPane({ id, summary: 'Changing', edits: ['256#'], code: setTitle('256#', 'New') });
+        await callPane({ id: `${id}b`, summary: 'Failing after a change', edits: ['257#'], code: `${setTitle('257#', 'Half')}; throw new Error('oops')` });
+      } else await callPane({ id, summary: 'Reading', code: 'return 1' });
+      send({ type: 'text_start' });
+      send({ type: 'text', text: 'Done.' });
+    },
+  });
+  t.after(() => pane.close());
+  await pane.say('read');
+  await pane.until("document.querySelectorAll('.bot').length === 1");
+  await pane.idle();
+  assert.equal(await pane.ev("document.querySelectorAll('.restore').length"), 0, 'nothing changed, nothing to restore');
+
+  await pane.say('change');
+  await pane.until("document.querySelector('.restore button')");
+  assert.deepEqual(await pane.ev(TITLES), ['New', 'Half']);
+  await pane.ev("document.querySelector('.restore button').click()");
+  await pane.until("document.querySelector('.restore').textContent === 'Slides restored.'");
+  assert.deepEqual(await pane.ev(TITLES), ['One', 'Two']);
+
+  for (const n of [4, 5]) {
+    await pane.say('read');
+    await pane.until(`document.querySelectorAll('.user').length === ${n - 1} && document.querySelectorAll('.bot').length === ${n - 1}`);
+    await pane.idle();
+  }
+  assert.match(asked[2], /^read\n\n\[Note from the pane.*restored the slides/);
+  assert.equal(asked[3], 'read');
+  assert.equal(await pane.ev("[...document.querySelectorAll('.user')].some((x) => /Note from/.test(x.textContent))"), false);
+  assert.deepEqual(pane.problems, []);
+});
+
+test('Stop in the middle of a change still offers Restore', options, async (t) => {
+  const pane = await openPane({
+    files: [await slideFile('One')],
+    run: ({ callPane }) => callPane({ id: 'x', summary: 'Slow', edits: ['256#'], code: `${setTitle('256#', 'Half')}; await new Promise(() => {})` }),
+  });
+  t.after(() => pane.close());
+  await pane.say('go');
+  await pane.until(`${TITLES}.then((x) => x[0] === 'Half')`);
+  await pane.ev("document.getElementById('send').click()");
+  await pane.until("document.querySelector('.restore button')");
+  await pane.ev("document.querySelector('.restore button').click()");
+  await pane.until(`${TITLES}.then((x) => x[0] === 'One')`);
+});

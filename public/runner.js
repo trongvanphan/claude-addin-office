@@ -55,7 +55,11 @@
         // Helpers that Claude's code can call by name.
         const helpers = !deck ? {} : {
           readSlides: (from, to) => slideTools.read(api, from, to),
-          drawDiagram: (spec) => diagram.draw(api, spec),
+          drawDiagram: (spec) => {
+            // Without this the slide would have no copy to restore.
+            if (spec.onSlide && !edits.includes(spec.onSlide)) throw new Error('Put the id from onSlide in "edits" too.');
+            return diagram.draw(api, spec);
+          },
         };
         const before = deck && edits ? await slideTools.ids(api) : null;
         const value = await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers));

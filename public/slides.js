@@ -95,11 +95,15 @@
 
   const MAX_PICTURES = 4;
 
+  async function within(patience, work) {
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('it took too long')), patience); });
+    try { return await Promise.race([work(), late]); } finally { clearTimeout(timer); }
+  }
+
   // Pictures and likely problems of the slides that a step changed or added.
   async function look(api, before, edits, patience = 30000) {
     if (!supports('1.8')) return { note: 'No pictures: this PowerPoint version cannot take them. Read the slides back to check.' };
-    let timer;
-    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('it took too long')), patience); });
     const work = async () => {
       const now = await ids(api);
       const changed = now.filter((id) => edits.includes(id) || !before.includes(id));
@@ -125,13 +129,82 @@
     };
     // The step itself worked, so a missing picture must not turn it into a failure.
     try {
-      return await Promise.race([work(), late]);
+      return await within(patience, work);
     } catch (e) {
       return { note: `The step ran, but its slides could not be shown: ${e.message}` };
-    } finally {
-      clearTimeout(timer);
     }
   }
 
-  globalThis.slideTools = { read, ids, look, findProblems };
+  /**
+   * Remembers how slides were before Claude changed them, for one user request.
+   * Call before() and after() around every step that changes slides.
+   */
+  function makeUndo(api, patience = 60000) {
+    const saved = new Map(); // slide id -> { file, ahead: ids of the slides before it, nearest first }
+    const added = new Set(); // slides that appeared during a step, so never one the user added in between
+    const lost = new Set(); // changed or deleted without a copy
+    let start = [];
+
+    return {
+      get any() { return supports('1.8') && saved.size + added.size > 0; },
+      get lost() { return lost.size; },
+
+      async before(edits) {
+        start = await ids(api);
+        if (!supports('1.8')) return;
+        const need = [...new Set(edits)].filter((id) => start.includes(id) && !saved.has(id) && !added.has(id));
+        try {
+          await within(patience, async () => {
+            while (need.length) {
+              const some = need.slice(0, 10);
+              const files = await api.run(async (context) => {
+                const jobs = some.map((id) => context.presentation.slides.getItem(id).exportAsBase64());
+                await context.sync();
+                return jobs.map((j) => j.value);
+              });
+              some.forEach((id, i) => saved.set(id, { file: files[i], ahead: start.slice(0, start.indexOf(id)).reverse() }));
+              need.splice(0, some.length);
+            }
+          });
+        } catch { for (const id of need) lost.add(id); }
+      },
+
+      async after() {
+        const now = await ids(api);
+        for (const id of now) if (!start.includes(id)) added.add(id);
+        for (const id of start) if (!now.includes(id) && !saved.has(id) && !added.has(id)) lost.add(id);
+      },
+
+      // Puts the saved slides back where they were and removes the ones Claude added.
+      restore: () => api.run(async (context) => {
+        const { presentation } = context;
+        const list = async () => { presentation.slides.load('items/id'); await context.sync(); return presentation.slides.items.map((s) => s.id); };
+        presentation.slideMasters.load('items/id');
+        let now = await list();
+        const oneTheme = presentation.slideMasters.items.length === 1;
+        const newId = new Map();
+        for (const [id, { file, ahead }] of [...saved].sort((a, b) => a[1].ahead.length - b[1].ahead.length)) {
+          const here = now.includes(id);
+          const target = here ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a));
+          // Keeping the source formatting would copy the theme into the deck, so do it only when themes can differ.
+          presentation.insertSlidesFromBase64(file, { formatting: here || oneTheme ? 'UseDestinationTheme' : 'KeepSourceFormatting', targetSlideId: target });
+          await context.sync();
+          const next = await list();
+          const fresh = next.filter((x) => !now.includes(x));
+          if (fresh.length !== 1) throw new Error(`Expected one restored slide, found ${fresh.length}. Check the deck.`);
+          newId.set(id, fresh[0]);
+          saved.delete(id); // if a later slide fails, a second try goes on from there
+          if (here) presentation.slides.getItem(id).delete();
+          now = await list();
+        }
+        for (const id of added) if (now.includes(id)) presentation.slides.getItem(id).delete();
+        await context.sync();
+        added.clear();
+        if (newId.size && supports('1.5')) { presentation.setSelectedSlides([newId.values().next().value]); await context.sync(); }
+        return newId.size;
+      }),
+    };
+  }
+
+  globalThis.slideTools = { read, ids, look, findProblems, makeUndo };
 })();

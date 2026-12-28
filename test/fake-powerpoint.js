@@ -10,7 +10,7 @@
   globalThis.fakePowerPoint = (JSZip, files, { version = 10 } = {}) => {
     let nextId = 256;
     const newSlide = (base64) => ({ id: `${nextId++}#`, base64 });
-    const deck = { slides: files.map(newSlide), selected: [], syncs: 0, log: [], picture: 'iVBORw0KGgo=', layouts: [{ id: 'L1', type: 'Title' }, { id: 'L6', type: 'TitleOnly' }] };
+    const deck = { slides: files.map(newSlide), selected: [], syncs: 0, log: [], picture: 'iVBORw0KGgo=', masters: 1, layouts: [{ id: 'L1', type: 'Title' }, { id: 'L6', type: 'TitleOnly' }] };
     const find = (id) => {
       const at = deck.slides.findIndex((s) => s.id === id);
       if (at < 0) throw new Error('SlideNotFound');
@@ -102,10 +102,12 @@
             deck.slides.push(newSlide(await edit(deck.slides[0].base64, (xml) => xml.replace(/(<\/p:grpSpPr>).*(<\/p:spTree>)/s, `$1${TITLE}$2`))));
           }),
         }),
+        slideMasters: proxy(async () => ({ items: Array.from({ length: deck.masters }, (_, i) => ({ id: `m${i}` })) })),
         pageSetup: proxy(async () => ({ slideWidth: 960, slideHeight: 540 })),
         setSelectedSlides: (ids) => later(async () => { ids.forEach(find); deck.selected = ids; }),
         insertSlidesFromBase64: (base64, { targetSlideId } = {}) => later(async () => {
           await slideXml(base64); // a broken file fails here
+          if (deck.failInsert && --deck.failInsert === 0) throw new Error('GeneralException');
           const at = targetSlideId ? find(targetSlideId) + 1 : 0;
           const added = newSlide(base64);
           deck.log.push(`insert ${added.id}`);

@@ -4,6 +4,8 @@ const log = $('log');
 
 let host, apis = '', sessionId, controller;
 let queue = Promise.resolve(); // Claude may ask for several steps at once; they run one at a time
+let restoreRow = null; // only the last request that changed slides can be restored
+let news = ''; // something Claude has to know with the next message
 
 const post = (path, body, signal) => fetch(path, {
   method: 'POST', signal, body: JSON.stringify(body),
@@ -110,7 +112,34 @@ function addGroup() {
   };
 }
 
-async function handleTool(e, signal, list) {
+// Offers to put the slides back as they were before this request.
+function offerRestore(undo) {
+  if (!undo?.any) return;
+  const row = restoreRow = add('restore');
+  const b = make('button', '', 'Restore slides');
+  b.type = 'button';
+  b.title = 'Put these slides back as they were before this request. Your own later edits to them are lost too.';
+  b.prepend(icon('undo'));
+  const info = make('span', '', undo.lost ? `${undo.lost} changed ${undo.lost === 1 ? 'slide has' : 'slides have'} no saved copy.` : '');
+  b.onclick = async () => {
+    b.disabled = $('send').disabled = true;
+    info.textContent = 'Restoring…';
+    try {
+      await undo.restore();
+      news = '[Note from the pane, not from the user: the user restored the slides to how they were before your last changes. Slide ids are different now, so read the slides again before you edit.]';
+      row.replaceChildren('Slides restored.');
+      restoreRow = null;
+    } catch (err) {
+      info.textContent = `Could not restore everything: ${err.message}`;
+      b.disabled = false;
+    }
+    $('send').disabled = false;
+  };
+  row.append(b, info);
+  keepScroll(() => log.append(row));
+}
+
+async function handleTool(e, signal, list, undo) {
   if (signal.aborted) return;
   const item = make('li', 'step');
   const step = make('details');
@@ -125,7 +154,10 @@ async function handleTool(e, signal, list) {
   if ($('ask').checked && !(await askUser(step, signal))) {
     result = { ok: false, error: 'The user declined this step. Ask what they want instead.' };
   } else if (!signal.aborted) {
+    const changes = undo && e.edits;
+    if (changes) { restoreRow?.remove(); restoreRow = null; await undo.before(e.edits); }
     result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits });
+    if (changes) await undo.after(); // also when the step failed or was stopped halfway
   }
   step.open = false;
   item.classList.add(result?.ok ? 'ok' : 'fail');
@@ -162,13 +194,15 @@ async function send(text) {
   const began = Date.now();
   const clock = setInterval(() => { time.textContent = `Working… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
 
+  const undo = host === 'PowerPoint' ? slideTools.makeUndo(PowerPoint) : null;
   let bot = null, md = '', group = null, finished = false;
   const endGroup = () => { group?.finish(); group = null; };
 
   try {
-    const res = await post('/api/chat', { text, host, apis, sessionId, model: $('model').value }, signal);
+    const res = await post('/api/chat', { text: news ? `${text}\n\n${news}` : text, host, apis, sessionId, model: $('model').value }, signal);
     if (res.status === 403) throw new Error('The server restarted. Close this pane and open it again.');
     if (!res.ok) throw new Error(await res.text());
+    news = '';
 
     for await (const e of lines(res.body)) {
       if (e.type === 'session') sessionId = e.sessionId;
@@ -184,7 +218,7 @@ async function send(text) {
         group ||= addGroup();
         // Not awaited, so pings and the end of the stream are still read.
         const { list } = group;
-        queue = queue.then(() => handleTool(e, signal, list)).catch((err) => { if (!signal.aborted) add('error', err.message); });
+        queue = queue.then(() => handleTool(e, signal, list, undo)).catch((err) => { if (!signal.aborted) add('error', err.message); });
         keepScroll(() => log.append(working));
       } else if (e.type === 'error') add('error', e.message);
       else if (e.type === 'done') finished = true;
@@ -200,6 +234,7 @@ async function send(text) {
     endGroup();
     working.remove();
     setButton(false);
+    queue = queue.then(() => offerRestore(undo)); // after the last step has really ended
   }
 }
 
@@ -224,6 +259,8 @@ input.addEventListener('keydown', (ev) => {
 });
 $('new').addEventListener('click', () => {
   sessionId = undefined;
+  restoreRow = null;
+  news = '';
   log.replaceChildren($('welcome'));
   $('welcome').hidden = false;
   input.focus();
