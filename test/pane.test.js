@@ -145,6 +145,7 @@ test('a message that could not be sent comes back with its files', options, asyn
   assert.match(await pane.log(), /Cannot reach the server/);
   assert.equal(await pane.ev("document.getElementById('input').value"), 'read this');
   assert.equal(await pane.ev("document.querySelectorAll('#files .file').length"), 1);
+});
 
 test('Restore waits while Claude works, so two changes never mix', options, async (t) => {
   let go;
