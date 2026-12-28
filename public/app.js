@@ -11,7 +11,7 @@ const post = (path, body, signal) => fetch(path, {
 });
 
 const IDEAS = {
-  PowerPoint: ['Make the selected slide more visual', 'Shorten the text on this slide', 'Add a summary slide at the end'],
+  PowerPoint: ['Turn this slide into a diagram', 'Shorten the text on this slide', 'Add a summary slide at the end'],
   Word: ['Summarize this document', 'Rewrite the selected text more clearly', 'Find typos and unclear passages'],
   Excel: ['Explain this table', 'Add a total row with formulas', 'Find unusual numbers'],
 };
@@ -67,7 +67,7 @@ function supportedApis() {
   }).filter(Boolean).join(', ') || 'unknown';
 }
 
-// PptxGenJS is large, so only PowerPoint loads it.
+// These are large, so only PowerPoint loads them. PptxGenJS brings JSZip along.
 const loadScript = (src) => new Promise((resolve, reject) => {
   const s = document.createElement('script');
   s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(`Cannot load ${src}`));
@@ -253,7 +253,7 @@ Office.onReady(async (info) => {
   $('welcome').hidden = false;
   try {
     apis = supportedApis();
-    if (host === 'PowerPoint') await loadScript('/vendor/pptxgen.js');
+    if (host === 'PowerPoint') await Promise.all(['/vendor/pptxgen.js', '/diagram.js'].map(loadScript));
     $('send').disabled = false;
     input.focus();
   } catch (e) { add('error', e.message); }

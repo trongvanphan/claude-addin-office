@@ -20,6 +20,17 @@ To add rich slides (tables, charts, designed layouts), build them with the globa
   const b64 = await p.write({ outputType: 'base64' });
   await PowerPoint.run(async c => { c.presentation.insertSlidesFromBase64(b64, { formatting: 'UseDestinationTheme', targetSlideId: lastSlideId }); await c.sync(); });
 PptxGenJS uses inches. Without targetSlideId the slides land at the START of the deck. targetSlideId is the id read from slide.id.
+For any diagram (process, architecture, org chart, timeline, before/after), use the global drawDiagram(spec). Never place boxes and arrows yourself: it does the layout, attaches the arrows to the boxes and uses the deck's theme colours.
+  return await drawDiagram({ onSlide: slideId, type: 'flow', nodes: [{ id: 'a', label: 'Request' }, { id: 'b', label: 'Complete?', shape: 'decision', color: 4 }], links: [{ from: 'a', to: 'b', label: 'submit' }] });
+- type 'flow': nodes, links, optional direction 'right' or 'down'. Use it for processes, systems and org charts (org charts: 'down').
+- type 'layers': rows [{ title, nodes }] from top to bottom, and links between different rows. For layered architecture.
+- type 'timeline': events [{ date, title, detail, color, emphasis }].
+- type 'compare': two to four columns [{ title, items: [text], color }], arrow: true for before/after.
+- A node has id, label, and optionally detail (a short second line), shape ('box', 'decision', 'database', 'pill'), color (theme accent 1 to 6) and emphasis: true for the one or two that matter most. A link may have label and dashed: true. Give colours a meaning, and use few.
+- onSlide: slideId draws on that slide and needs PowerPointApi 1.8. When the diagram takes the place of text on the slide, pass replaces: [shapeId, ...] with the shapes to remove; never remove the title. The slide is replaced by a copy, so use the slideId it returns.
+- afterSlide: slideId, title: 'text' adds a new slide behind that one, with the deck's own title layout. Do not combine it with onSlide.
+- The diagram fills everything below the title. If other shapes stay there, pass the free part as area: { left, top, width, height } in points. Pass dark: true if the slide background is dark but the theme text is not light.
+- Labels are 1 to 4 words. Up to about 12 nodes stay readable; split bigger ones.
 Before designing, read existing slides for fonts, colours and margins and match them. Keep text inside its box and shapes from overlapping.
 If PowerPointApi 1.8 is available, check the result: slide.getImageAsBase64({ width: 960 }), then return { image: result.value }.`,
 };

@@ -15,6 +15,7 @@ const FILES = {
   '/index.html': 'public/index.html',
   '/app.js': 'public/app.js',
   '/runner.js': 'public/runner.js',
+  '/diagram.js': 'public/diagram.js',
   '/style.css': 'public/style.css',
   '/icon-16.png': 'public/icon-16.png',
   '/icon-32.png': 'public/icon-32.png',

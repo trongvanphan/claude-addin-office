@@ -97,7 +97,12 @@
     const work = (async () => {
       try {
         if (over) return { ok: false, error: 'Stopped by the user' };
-        return describe(await new AsyncFunction(hostName, 'readSlides', code)(api, (from, to) => readSlides(api, from, to)));
+        // Helpers that Claude's code can call by name.
+        const helpers = {
+          readSlides: (from, to) => readSlides(api, from, to),
+          drawDiagram: (spec) => globalThis.diagram.draw(api, spec),
+        };
+        return describe(await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers)));
       } catch (e) {
         // Office errors name the failing statement in debugInfo.
         const info = e?.debugInfo ? ` ${JSON.stringify(e.debugInfo).slice(0, 1500)}` : '';
