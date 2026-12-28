@@ -46,7 +46,9 @@ test('only listed files are served', async () => {
 
 test('bad input is refused', async () => {
   const s = await start(async () => {});
-  for (const b of [{ ...msg, text: ' ' }, { ...msg, host: 'Outlook' }, { ...msg, model: '--x' }, { ...msg, sessionId: '../x' }]) {
+  for (const b of [{ ...msg, text: ' ' }, { ...msg, host: 'Outlook' }, { ...msg, model: '--x' }, { ...msg, sessionId: '../x' },
+    { ...msg, attachments: 'x' }, { ...msg, attachments: [{ kind: 'exe', name: 'a', data: 'AA' }] }, { ...msg, attachments: [{ kind: 'pdf', name: 'a', data: 'not base64!' }] },
+    { ...msg, attachments: [{ kind: 'image', name: 'a', mediaType: 'image/svg+xml', data: 'AA' }] }]) {
     assert.equal((await s.post('/api/chat', b)).status, 400);
   }
   s.close();

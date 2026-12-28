@@ -90,3 +90,59 @@ test('Stop in the middle of a change still offers Restore', options, async (t) =
   await pane.ev("document.querySelector('.restore button').click()");
   await pane.until(`${TITLES}.then((x) => x[0] === 'One')`);
 });
+
+test('pictures can be pasted and files dropped; Claude and its code both get them', options, async (t) => {
+  let got, size;
+  const pane = await openPane({
+    files: [await slideFile('One')],
+    async run({ text, attachments, send, callPane }) {
+      got = { text, attachments };
+      size = await callPane({ id: 'x', summary: 'Look', code: 'return attachments.map((a) => [a.name, a.width, a.height, a.dataUrl.slice(0, 22), a.base64.length > 100])' });
+      send({ type: 'text_start' });
+      send({ type: 'text', text: 'ok' });
+    },
+  });
+  t.after(() => pane.close());
+  await pane.ev(`(async () => {
+    const canvas = new OffscreenCanvas(3000, 1500);
+    canvas.getContext('2d').fillRect(0, 0, 500, 500);
+    const data = new DataTransfer();
+    data.items.add(new File([await canvas.convertToBlob()], 'big.png', { type: 'image/png' }));
+    document.getElementById('input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  })()`);
+  await pane.until("document.querySelectorAll('#files .file').length === 1");
+  const drop = (list) => pane.ev(`(() => {
+    const data = new DataTransfer();
+    for (const [content, name] of ${JSON.stringify(list)}) data.items.add(new File([content], name));
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  })()`);
+  await drop([['%PDF-1.4 test', 'plan.pdf'], ['a,b', 'data.csv'], ['x', 'old.doc'], ['no', 'extra.txt']]);
+  await pane.until("document.querySelectorAll('#files .file').length === 4");
+  assert.match(await pane.log(), /Cannot read \.doc files/);
+  await pane.ev("document.querySelector('#files .file:last-child button').click()"); // take one out again
+
+  await pane.say('');
+  await pane.until("document.querySelector('.bot')");
+  await pane.idle();
+  assert.equal(got.text, 'See the attached files.');
+  assert.deepEqual(got.attachments.map((a) => [a.kind, a.name, a.mediaType]), [['image', 'big.png', 'image/jpeg'], ['pdf', 'plan.pdf', undefined], ['text', 'data.csv', undefined]]);
+  assert.equal(Buffer.from(got.attachments[1].data, 'base64').toString(), '%PDF-1.4 test');
+  const jpeg = await pane.ev(`createImageBitmap(new Blob([Uint8Array.from(atob('${got.attachments[0].data}'), (c) => c.charCodeAt(0))])).then((b) => [b.width, b.height])`);
+  assert.deepEqual(jpeg, [2000, 1000]);
+  assert.deepEqual(JSON.parse(size.text), [['big.png', 3000, 1500, 'data:image/jpeg;base64', true]]);
+  assert.equal(await pane.ev("document.querySelectorAll('.user .file').length"), 3);
+  assert.equal(await pane.ev("document.getElementById('files').hidden"), true);
+  assert.deepEqual(pane.problems, []);
+});
+
+test('a message that could not be sent comes back with its files', options, async (t) => {
+  const pane = await openPane({ files: [await slideFile('One')], run() {} });
+  t.after(() => pane.close());
+  await pane.ev("attach([new File(['hello'], 'a.txt')])");
+  await pane.ev('window.fetch = () => Promise.reject(new TypeError("offline"))');
+  await pane.say('read this');
+  await pane.idle();
+  assert.match(await pane.log(), /Cannot reach the server/);
+  assert.equal(await pane.ev("document.getElementById('input').value"), 'read this');
+  assert.equal(await pane.ev("document.querySelectorAll('#files .file').length"), 1);
+});

@@ -6,6 +6,8 @@ let host, apis = '', sessionId, controller;
 let queue = Promise.resolve(); // Claude may ask for several steps at once; they run one at a time
 let restoreRow = null; // only the last request that changed slides can be restored
 let news = ''; // something Claude has to know with the next message
+let attached = []; // files waiting to go with the next message
+let pictures = []; // pictures sent in this chat, for Claude's code to place
 
 const post = (path, body, signal) => fetch(path, {
   method: 'POST', signal, body: JSON.stringify(body),
@@ -156,7 +158,7 @@ async function handleTool(e, signal, list, undo) {
   } else if (!signal.aborted) {
     const changes = undo && e.edits;
     if (changes) { restoreRow?.remove(); restoreRow = null; await undo.before(e.edits); }
-    result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits });
+    result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures });
     if (changes) await undo.after(); // also when the step failed or was stopped halfway
   }
   step.open = false;
@@ -180,9 +182,59 @@ async function* lines(body) {
   }
 }
 
+// ---------- Attached files ----------
+let zip;
+const getZip = () => (zip ??= globalThis.JSZip ? Promise.resolve(JSZip) : loadScript('/vendor/jszip.js').then(() => JSZip));
+
+function fileChip(a, remove) {
+  const chip = make('div', 'file');
+  if (a.kind === 'image') {
+    const img = make('img');
+    img.src = `data:${a.mediaType};base64,${a.data}`;
+    img.alt = '';
+    chip.append(img);
+  }
+  chip.append(make('span', '', a.name));
+  chip.title = a.name;
+  if (remove) {
+    const b = make('button');
+    b.type = 'button';
+    b.setAttribute('aria-label', `Remove ${a.name}`);
+    b.append(icon('fail'));
+    b.onclick = remove;
+    chip.append(b);
+  }
+  return chip;
+}
+
+function setAttached(list) {
+  attached = list;
+  $('files').replaceChildren(...list.map((a) => fileChip(a, () => setAttached(attached.filter((x) => x !== a)))));
+  $('files').hidden = !list.length;
+}
+
+async function attach(list) {
+  for (const file of list) {
+    try {
+      const a = await files.readFile(file, getZip);
+      if (attached.length >= 20) throw new Error('You can attach up to 20 files at a time.');
+      if ([...attached, a].reduce((n, x) => n + x.data.length, 0) > (files.MAX_TOTAL * 4) / 3) throw new Error(`${file.name} does not fit. Attached files can be 20 MB together.`);
+      setAttached([...attached, a]);
+    } catch (e) { add('error', e.message); }
+  }
+  input.focus();
+}
+
 async function send(text) {
   $('welcome').hidden = true;
-  add('user', text);
+  const mine = attached;
+  setAttached([]);
+  const bubble = add('user', text);
+  if (mine.length) {
+    const row = make('div', 'files');
+    row.append(...mine.map((a) => fileChip(a)));
+    bubble.prepend(row);
+  }
   log.scrollTop = log.scrollHeight;
   controller = new AbortController();
   const { signal } = controller;
@@ -195,14 +247,18 @@ async function send(text) {
   const clock = setInterval(() => { time.textContent = `Working… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
 
   const undo = host === 'PowerPoint' ? slideTools.makeUndo(PowerPoint) : null;
-  let bot = null, md = '', group = null, finished = false;
+  let bot = null, md = '', group = null, accepted = false, finished = false;
   const endGroup = () => { group?.finish(); group = null; };
 
   try {
-    const res = await post('/api/chat', { text: news ? `${text}\n\n${news}` : text, host, apis, sessionId, model: $('model').value }, signal);
+    const res = await post('/api/chat', { text: news ? `${text}\n\n${news}` : text, attachments: mine, host, apis, sessionId, model: $('model').value }, signal);
     if (res.status === 403) throw new Error('The server restarted. Close this pane and open it again.');
     if (!res.ok) throw new Error(await res.text());
+    accepted = true;
     news = '';
+    for (const { kind, name, data, mediaType, width, height } of mine) {
+      if (kind === 'image') pictures.push({ name, base64: data, dataUrl: `data:${mediaType};base64,${data}`, width, height });
+    }
 
     for await (const e of lines(res.body)) {
       if (e.type === 'session') sessionId = e.sessionId;
@@ -225,6 +281,11 @@ async function send(text) {
     }
     if (!finished) throw new Error('Lost the connection to the server. Check the window running "npm start".');
   } catch (err) {
+    if (!accepted && !input.value) { // nothing was sent, so give it back
+      input.value = text;
+      fit();
+      setAttached([...mine, ...attached]);
+    }
     if (signal.aborted) add('note', 'Stopped.');
     else add('error', err instanceof TypeError ? 'Cannot reach the server. Run "npm start" and try again.' : err.message);
   } finally {
@@ -245,7 +306,7 @@ input.addEventListener('input', fit);
 $('form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   if (controller) return controller.abort();
-  const text = input.value.trim();
+  const text = input.value.trim() || (attached.length ? 'See the attached files.' : '');
   if (!text || $('send').disabled) return;
   input.value = '';
   fit();
@@ -257,10 +318,34 @@ input.addEventListener('keydown', (ev) => {
   ev.preventDefault();
   if (!controller) $('form').requestSubmit();
 });
+$('picker').accept = files.ACCEPT;
+$('attach').addEventListener('click', () => $('picker').click());
+$('picker').addEventListener('change', () => {
+  attach([...$('picker').files]);
+  $('picker').value = ''; // so the same file can be chosen again
+});
+input.addEventListener('paste', (ev) => {
+  // Copied cells and text come with a picture of themselves; there the text is what the user wants.
+  if (!ev.clipboardData.files.length || ev.clipboardData.types.includes('text/plain')) return;
+  ev.preventDefault();
+  attach([...ev.clipboardData.files]);
+});
+const hasFiles = (ev) => ev.dataTransfer?.types.includes('Files');
+addEventListener('dragover', (ev) => { if (hasFiles(ev)) { ev.preventDefault(); document.body.classList.add('drop'); } });
+addEventListener('dragleave', (ev) => { if (!ev.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', (ev) => {
+  document.body.classList.remove('drop');
+  if (!hasFiles(ev)) return;
+  ev.preventDefault();
+  attach([...ev.dataTransfer.files]);
+});
+
 $('new').addEventListener('click', () => {
   sessionId = undefined;
   restoreRow = null;
   news = '';
+  pictures = [];
+  setAttached([]);
   log.replaceChildren($('welcome'));
   $('welcome').hidden = false;
   input.focus();

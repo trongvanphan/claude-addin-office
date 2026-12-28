@@ -36,7 +36,7 @@
    * Runs one step. `edits` lists the slides a PowerPoint step changes ([] when it only adds slides);
    * after such a step the result also holds pictures of the slides as they are now.
    */
-  async function runCode(code, { hostName, signal, limit = 180000, edits }) {
+  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [] }) {
     const deck = hostName === 'PowerPoint';
     if (deck && !edits && CHANGES.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes slides. Call it again with "edits": the ids of the slides it changes or deletes, or [] if it only adds slides.' };
@@ -53,7 +53,8 @@
       try {
         if (over) return { ok: false, error: 'Stopped by the user' };
         // Helpers that Claude's code can call by name.
-        const helpers = !deck ? {} : {
+        const helpers = !deck ? { attachments } : {
+          attachments,
           readSlides: (from, to) => slideTools.read(api, from, to),
           drawDiagram: (spec) => {
             // Without this the slide would have no copy to restore.
