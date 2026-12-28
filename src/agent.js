@@ -87,7 +87,7 @@ export async function runTurn({ host, apis, text, model, sessionId, abortControl
           summary: z.string().describe('What this step does, a few words, in the user\'s language'),
           code: z.string().describe('JavaScript async function body'),
           ...(host === 'PowerPoint' && {
-            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes or deletes. [] if it only adds slides. Leave out if it only reads.'),
+            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes, moves or deletes. [] if it only adds slides. Leave out if it only reads.'),
           }),
         },
         async ({ summary, code, edits }) => toolContent(await callPane({ id: randomUUID(), summary, code, edits })),

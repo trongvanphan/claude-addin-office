@@ -141,18 +141,24 @@
    */
   function makeUndo(api, patience = 60000) {
     const saved = new Map(); // slide id -> { file, ahead: ids of the slides before it, nearest first }
-    const added = new Set(); // slides that appeared during a step, so never one the user added in between
+    const added = new Set(); // slides that Claude added
     const lost = new Set(); // changed or deleted without a copy
-    let start = [];
+    let start = [], adds = false, moved = false;
 
     return {
       get any() { return supports('1.8') && saved.size + added.size > 0; },
       get lost() { return lost.size; },
 
-      async before(edits) {
-        start = await ids(api);
+      /** Throws when the step must not run. */
+      async before(edits, code) {
+        start = await within(patience, () => ids(api));
+        const unknown = edits.filter((id) => !start.includes(id));
+        if (unknown.length) throw new Error(`there is no slide with id ${unknown.join(', ')} in "edits". Read the slides again and use their exact ids.`);
+        // A step without such a call adds nothing, so a slide that appears meanwhile is the user's.
+        adds = /drawDiagram|insertSlidesFromBase64|\.add\(/.test(code);
         if (!supports('1.8')) return;
-        const need = [...new Set(edits)].filter((id) => start.includes(id) && !saved.has(id) && !added.has(id));
+        let late = false;
+        const need = [...new Set(edits)].filter((id) => !saved.has(id) && !added.has(id));
         try {
           await within(patience, async () => {
             while (need.length) {
@@ -162,16 +168,19 @@
                 await context.sync();
                 return jobs.map((j) => j.value);
               });
+              if (late) return; // the step runs by now, so this copy may already hold its changes
               some.forEach((id, i) => saved.set(id, { file: files[i], ahead: start.slice(0, start.indexOf(id)).reverse() }));
               need.splice(0, some.length);
             }
           });
-        } catch { for (const id of need) lost.add(id); }
+        } catch { late = true; for (const id of need) lost.add(id); }
       },
 
       async after() {
-        const now = await ids(api);
-        for (const id of now) if (!start.includes(id)) added.add(id);
+        const now = await within(patience, () => ids(api));
+        if (adds) for (const id of now) if (!start.includes(id)) added.add(id);
+        const kept = now.filter((id) => start.includes(id));
+        if (start.filter((id) => now.includes(id)).some((id, i) => id !== kept[i])) moved = true;
         for (const id of start) if (!now.includes(id) && !saved.has(id) && !added.has(id)) lost.add(id);
       },
 
@@ -185,7 +194,7 @@
         const newId = new Map();
         for (const [id, { file, ahead }] of [...saved].sort((a, b) => a[1].ahead.length - b[1].ahead.length)) {
           const here = now.includes(id);
-          const target = here ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a));
+          const target = here && !moved ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a));
           // Keeping the source formatting would copy the theme into the deck, so do it only when themes can differ.
           presentation.insertSlidesFromBase64(file, { formatting: here || oneTheme ? 'UseDestinationTheme' : 'KeepSourceFormatting', targetSlideId: target });
           await context.sync();
@@ -200,6 +209,7 @@
         for (const id of added) if (now.includes(id)) presentation.slides.getItem(id).delete();
         await context.sync();
         added.clear();
+        moved = false;
         if (newId.size && supports('1.5')) { presentation.setSelectedSlides([newId.values().next().value]); await context.sync(); }
         return newId.size;
       }),

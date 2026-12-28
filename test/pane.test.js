@@ -90,3 +90,46 @@ test('Stop in the middle of a change still offers Restore', options, async (t) =
   await pane.ev("document.querySelector('.restore button').click()");
   await pane.until(`${TITLES}.then((x) => x[0] === 'One')`);
 });
+
+test('Restore waits while Claude works, so two changes never mix', options, async (t) => {
+  let go;
+  const pane = await openPane({
+    files: [await slideFile('One'), await slideFile('Two')],
+    async run({ text, callPane }) {
+      if (text === 'first') return callPane({ id: '1', summary: 'Changing', edits: ['256#'], code: setTitle('256#', 'New') });
+      await new Promise((ok) => { go = ok; }); // Claude is thinking
+      await callPane({ id: '2', summary: 'Reading', code: 'return 1' });
+    },
+  });
+  t.after(() => pane.close());
+  await pane.say('first');
+  await pane.until("document.querySelector('.restore button')");
+  await pane.say('second');
+  assert.equal(await pane.ev("document.querySelector('.restore button').disabled"), true);
+  await pane.ev("document.querySelector('.restore button').onclick()");
+  assert.deepEqual(await pane.ev(TITLES), ['New', 'Two']);
+  go();
+  await pane.idle();
+  assert.equal(await pane.ev("document.querySelector('.restore button').disabled"), false, 'the second request changed nothing, so the first can still be restored');
+  await pane.ev("document.querySelector('.restore button').click()");
+  await pane.until(`${TITLES}.then((x) => x[0] === 'One')`);
+  assert.deepEqual(pane.problems, []);
+});
+
+test('an Office error around a step reaches Claude instead of leaving it waiting', options, async (t) => {
+  const results = [];
+  const pane = await openPane({
+    files: [await slideFile('One')],
+    setup: "const run = PowerPoint.run; window.broken = false; PowerPoint.run = (...a) => (broken ? Promise.reject(new Error('GeneralException')) : run(...a));",
+    async run({ callPane }) {
+      results.push(await callPane({ id: '1', summary: 'Changing', edits: ['256#'], code: `${setTitle('256#', 'New')}; broken = true; return 'ok'` }));
+      results.push(await callPane({ id: '2', summary: 'Again', edits: ['256#'], code: 'return 1' }));
+    },
+  });
+  t.after(() => pane.close());
+  await pane.say('go');
+  await pane.idle(5000);
+  assert.equal(results[0].ok, true);
+  assert.deepEqual([results[1].ok, results[1].error], [false, 'Not run: GeneralException']);
+  assert.deepEqual(await pane.ev("[...document.querySelectorAll('.step')].map((s) => s.className)"), ['step ok', 'step fail']);
+});

@@ -88,7 +88,7 @@ const ADD = "await PowerPoint.run(async (c) => { c.presentation.slides.add({}); 
 async function turn(steps, { between } = {}) {
   const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
   for (const [code, edits] of steps) {
-    await undo.before(edits);
+    await undo.before(edits, code);
     const r = await runStep(code, edits);
     await undo.after();
     assert.equal(r.ok, true, r.error);
@@ -152,4 +152,66 @@ test('restore can be tried again when it stops halfway', async () => {
   await assert.rejects(undo.restore(), /GeneralException/);
   await undo.restore();
   assert.deepEqual(await titles(deck), ['A', 'B']);
+});
+
+test('restore keeps a slide that the user adds while a step runs', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  const code = setText('256#', 'A2');
+  await undo.before(['256#'], code);
+  await runStep(code, ['256#']);
+  await runStep(ADD, []); // the user, not Claude
+  await runStep(setText('258#', 'mine'), ['258#']);
+  await undo.after();
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'mine']);
+});
+
+test('restore puts a moved slide back, and slides stay in place when nothing was moved', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  const move = (id, to) => `await PowerPoint.run(async (c) => { c.presentation.slides.getItem('${id}').moveTo(${to}); await c.sync(); })`;
+  const undo = await turn([[move('258#', 0), ['258#']]]);
+  assert.deepEqual(await titles(deck), ['C', 'A', 'B']);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'C']);
+});
+
+test('a slide id that is not in the deck stops the step, because it could not be restored', async () => {
+  await deckOf(['A']);
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  await assert.rejects(undo.before(['256'], ''), /no slide with id 256\b.*[Rr]ead the slides again/);
+  assert.equal(undo.any, false);
+});
+
+test('a copy that comes too late is not taken for the original', async () => {
+  const deck = await deckOf(Array.from({ length: 12 }, (_, i) => `S${i}`));
+  const ids = deck.slides.map((s) => s.id);
+  const run = globalThis.PowerPoint.run;
+  let slow = true;
+  globalThis.PowerPoint.run = async (batch) => { const r = await run(batch); if (slow) await new Promise((ok) => setTimeout(ok, 40)); return r; };
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint, 60);
+  await undo.before(ids, ''); // time runs out during the copies
+  slow = false;
+  const first = undo.lost;
+  for (const [i, id] of ids.entries()) await runStep(setText(id, `new ${i}`), [id]);
+  await new Promise((ok) => setTimeout(ok, 120));
+  assert.ok(first > 0);
+  assert.equal(undo.lost, first);
+  if (undo.any) await undo.restore();
+  const after = await titles(deck);
+  assert.equal(after.filter((t) => t.startsWith('new')).length, first, 'slides without a copy are left alone, not replaced by a wrong one');
+});
+
+test('after Stop nothing more reaches the document, also from code without its own sync', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  const stop = new AbortController();
+  globalThis.pause = () => new Promise((ok) => setTimeout(ok, 30));
+  const code = "for (const id of ['256#', '257#', '258#']) { await PowerPoint.run(async (c) => { await pause(); c.presentation.slides.getItem(id).delete(); }); }";
+  setTimeout(() => stop.abort(), 45);
+  const r = await runStep(code, ['256#', '257#', '258#'], { signal: stop.signal });
+  assert.equal(r.ok, false);
+  const left = deck.slides.length;
+  await new Promise((ok) => setTimeout(ok, 120));
+  assert.equal(deck.slides.length, left);
+  assert.ok(left >= 2, `${left} left`);
 });
