@@ -118,7 +118,7 @@ export async function runTurn({ host, apis, text, attachments, track, model, ses
           summary: z.string().describe('What this step does, a few words, in the user\'s language'),
           code: z.string().describe('JavaScript async function body'),
           ...(host === 'PowerPoint' && {
-            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes or deletes. [] if it only adds slides. Leave out if it only reads.'),
+            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes, moves or deletes. [] if it only adds slides. Leave out if it only reads.'),
           }),
           ...(host === 'Word' && {
             edits: z.boolean().describe('True if this step changes the document, false if it only reads.'),

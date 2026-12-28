@@ -191,7 +191,7 @@ One message can hold up to 20 files, 20 MB together. Attached files are sent to 
 ![The Restore slides button under Claude's answer](images/restore.png)
 
 - Only the latest request that changed slides can be restored. The button is gone once a newer request changes slides, or when you start a new chat or close the pane.
-- Your own edits to the same slides after the request are lost too. Slides you added yourself stay.
+- Your own edits to the same slides after the request are lost too. Slides you added yourself stay, unless you added them at the very moment Claude was adding slides too.
 - Comments and similar extras on a restored slide may be lost, because PowerPoint puts back a copy.
 - It needs a recent PowerPoint or PowerPoint on the web.
 

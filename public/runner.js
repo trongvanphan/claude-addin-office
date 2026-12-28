@@ -12,7 +12,13 @@
         const original = context.sync;
         context.sync = (value) => (isOver() ? Promise.reject(new Error('Step was stopped')) : original.call(context, value));
         // Put it back, because a context can be reused by a later step.
-        try { return await batch(context); } finally { context.sync = original; }
+        try {
+          if (isOver()) throw new Error('Step was stopped');
+          const value = await batch(context);
+          // Office sends what is still waiting when the batch returns, so a stopped step must not return.
+          if (isOver()) throw new Error('Step was stopped');
+          return value;
+        } finally { context.sync = original; }
       });
     };
     return Object.create(api, { run: { value: run } });
@@ -35,8 +41,9 @@
   /**
    * Runs one step. `edits` lists the slides a PowerPoint step changes ([] when it only adds slides);
    * after such a step the result also holds pictures of the slides as they are now.
+   * `afterCode` runs between the code and the pictures.
    */
-  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [] }) {
+  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [], afterCode }) {
     const deck = hostName === 'PowerPoint';
     if (deck && !edits && CHANGES.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes slides. Call it again with "edits": the ids of the slides it changes or deletes, or [] if it only adds slides.' };
@@ -65,6 +72,7 @@
         const before = deck && edits ? await slideTools.ids(api) : null;
         const value = await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers));
         clearTimeout(timer); // the step is done; taking pictures has its own limit
+        await afterCode?.();
         return { ...describe(value), ...(before && await slideTools.look(api, before, edits)) };
       } catch (e) {
         // Office errors name the failing statement in debugInfo.
