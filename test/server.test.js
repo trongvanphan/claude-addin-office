@@ -36,7 +36,7 @@ test('a foreign Host header is refused', async () => {
 test('only listed files are served', async () => {
   const s = await start();
   for (const p of ['/certs/key.pem', '/..%2fpackage.json', '/constructor']) assert.equal((await fetch(s.base + p)).status, 404);
-  for (const p of ['/app.js', '/style.css', '/icon-16.png', '/icon-32.png', '/icon-64.png', '/icon-80.png', '/vendor/marked.js', '/vendor/purify.js', '/vendor/pptxgen.js']) {
+  for (const p of ['/app.js', '/runner.js', '/style.css', '/icon-16.png', '/icon-32.png', '/icon-64.png', '/icon-80.png', '/vendor/marked.js', '/vendor/purify.js', '/vendor/pptxgen.js']) {
     const r = await fetch(s.base + p);
     assert.equal(r.status, 200, p);
     await r.arrayBuffer();

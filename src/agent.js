@@ -12,7 +12,8 @@ const HOST_NOTES = {
 Write 2D arrays to range.values or range.formulas in one assignment, never cell by cell. Prefer live formulas to pasted numbers. Match the number formats and styles already around the target.`,
   Word: `Host: Word. Start with Word.run. Read context.document.getSelection() when the user says "this" or "here".
 Edit the smallest range that does the job, so styles, tables, images and comments elsewhere survive; never clear the body to rewrite it unless asked. Use built-in styles (styleBuiltIn) for headings. insertHtml works for rich content.`,
-  PowerPoint: `Host: PowerPoint. Start with PowerPoint.run. The selected slide comes from context.presentation.getSelectedSlides() (PowerPointApi 1.5).
+  PowerPoint: `Host: PowerPoint. To read slides, use the global readSlides(from, to), for example: return await readSlides(1, 20). It is fast and returns every shape's id, name, type, box [left, top, width, height] and text, table values or group items, plus totalSlides. Do not write your own loop for that. Read long decks 20 slides at a time.
+For anything else, start with PowerPoint.run. slide.layout can throw on some slides, so do not load it for all slides at once. The selected slide comes from context.presentation.getSelectedSlides() (PowerPointApi 1.5).
 Positions and sizes are in points. A 16:9 slide is usually 960x540 points, but judge by existing shapes.
 To add rich slides (tables, charts, designed layouts), build them with the global PptxGenJS, then insert:
   const p = new PptxGenJS(); p.layout = 'LAYOUT_WIDE'; const s = p.addSlide(); s.addText('Hi', {x:0.5,y:0.5,w:12,h:1,fontSize:28});
@@ -31,7 +32,8 @@ Your one tool, run_office_js, runs JavaScript in the task pane with the Office.j
 - Read what you need before you edit. Never guess at content.
 - If the user asks a question, answer it; change the document only when they ask for a change.
 - The code is the body of an async function. Use await, and return a JSON-serialisable value.
-- load() the properties you read, then await context.sync().
+- load() the properties you read, then await context.sync(). Each sync() can be a slow network round trip, so load everything first and sync once. Never call sync() inside a loop over shapes, cells or paragraphs.
+- A step is stopped after 60 seconds. Split long work into several steps.
 - For large documents, read a summary or a slice. Results over 60,000 characters are cut.
 - If code throws, read the error, fix the code and try again. An edit may have been partly applied, so check first.
 - After an edit, read it back to confirm it worked before you say it is done.

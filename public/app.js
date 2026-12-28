@@ -1,10 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const token = document.querySelector('meta[name=pane-token]').content;
 const log = $('log');
-const MAX_RESULT = 60000;
-const AsyncFunction = (async () => {}).constructor;
 
 let host, apis = '', sessionId, controller;
+let queue = Promise.resolve(); // Claude may ask for several steps at once; they run one at a time
 
 const post = (path, body, signal) => fetch(path, {
   method: 'POST', signal, body: JSON.stringify(body),
@@ -75,20 +74,6 @@ const loadScript = (src) => new Promise((resolve, reject) => {
   document.head.append(s);
 });
 
-async function runCode(code) {
-  try {
-    const value = await new AsyncFunction(code)();
-    if (typeof value?.image === 'string') return { ok: true, image: value.image.replace(/^data:image\/png;base64,/, '') };
-    let text = JSON.stringify(value, null, 1) ?? 'undefined';
-    if (text.length > MAX_RESULT) text = `${text.slice(0, MAX_RESULT)}\n[cut: ${text.length} characters in total]`;
-    return { ok: true, text };
-  } catch (e) {
-    // Office errors name the failing statement in debugInfo.
-    const info = e?.debugInfo ? ` ${JSON.stringify(e.debugInfo)}` : '';
-    return { ok: false, error: `${e?.name || 'Error'}: ${e?.message || e}${info}` };
-  }
-}
-
 function askUser(step, signal) {
   return new Promise((resolve) => {
     const row = make('div', 'ask');
@@ -126,6 +111,7 @@ function addGroup() {
 }
 
 async function handleTool(e, signal, list) {
+  if (signal.aborted) return;
   const item = make('li', 'step');
   const step = make('details');
   const head = make('summary');
@@ -139,7 +125,7 @@ async function handleTool(e, signal, list) {
   if ($('ask').checked && !(await askUser(step, signal))) {
     result = { ok: false, error: 'The user declined this step. Ask what they want instead.' };
   } else if (!signal.aborted) {
-    result = await runCode(e.code);
+    result = await runner.runCode(e.code, { hostName: host, signal });
   }
   step.open = false;
   item.classList.add(result?.ok ? 'ok' : 'fail');
@@ -197,7 +183,8 @@ async function send(text) {
       } else if (e.type === 'tool') {
         group ||= addGroup();
         // Not awaited, so pings and the end of the stream are still read.
-        handleTool(e, signal, group.list).catch((err) => { if (!signal.aborted) add('error', err.message); });
+        const { list } = group;
+        queue = queue.then(() => handleTool(e, signal, list)).catch((err) => { if (!signal.aborted) add('error', err.message); });
         keepScroll(() => log.append(working));
       } else if (e.type === 'error') add('error', e.message);
       else if (e.type === 'done') finished = true;
