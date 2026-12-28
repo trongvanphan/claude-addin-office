@@ -49,12 +49,17 @@
     </div>
   </form>
   <div class="options">
-    <label class="toggle" title="Show each step and wait for your approval before running it"><input type="checkbox" id="ask"><span>Approve steps</span></label>
+    <select id="approve" aria-label="When to ask you" title="When Claude has to wait for your approval">
+      <option value="risky">Ask before risky steps</option>
+      <option value="all">Ask before every step</option>
+      <option value="never">Never ask</option>
+    </select>
     <label class="toggle" id="track-option" title="Claude's edits become suggestions that you accept or reject on the Review tab" hidden><input type="checkbox" id="track" checked><span>Track changes</span></label>
   </div>
   <script src="/files.js"></script>
   <script src="/slides.js"></script>
   <script src="/tracking.js"></script>
+  <script src="/risk.js"></script>
   <script src="/runner.js"></script>
   <script src="/app.js"></script>
 </body>

@@ -115,18 +115,19 @@ If there is no **Upload My Add-in**, your organization may have turned it off. A
 
 ## 5. The pane at a glance
 
-![The pane with parts numbered 1 to 6](images/tour.png)
+![The pane with parts numbered 1 to 7](images/tour.png)
 
 | No. | Part | What it does |
 |---|---|---|
 | 1 | Suggestions | Click one to run a common task. They change with the app |
 | 2 | Message box | Type a request. `Enter` sends, `Shift + Enter` adds a line |
 | 3 | **+** | Starts a new chat. Claude forgets the old one |
-| 4 | Model | Opus, Sonnet or Haiku. **Default** uses your account's default |
-| 5 | **Approve steps** | When on, every step waits for your approval |
-| 6 | Send / Stop | While Claude works, this becomes a square that stops it |
+| 4 | Paperclip | [Attaches files and pictures](#attach-files-and-pictures) |
+| 5 | Model | Opus, Sonnet or Haiku. **Default** uses your account's default |
+| 6 | When to ask | Whether Claude waits for your approval, see [Approve steps](#approve-steps) |
+| 7 | Send / Stop | While Claude works, this becomes a square that stops it |
 
-The paperclip [attaches files](#attach-files-and-pictures). In Word there is also a [**Track changes**](#review-changes-in-word) option.
+In Word there is also a [**Track changes**](#review-changes-in-word) option.
 
 You can write in any language. Claude replies in the same one.
 
@@ -134,7 +135,7 @@ You can write in any language. Claude replies in the same one.
 
 ### Send a request and follow along
 
-![Left: Claude working. Right: a step waiting for approval with Allow and Skip buttons](images/steps.png)
+![Left: Claude working. Right: Claude asks before it deletes a column, with Allow and Skip buttons](images/steps.png)
 
 *Left: Claude working. Right: a step waiting for your approval.*
 
@@ -142,20 +143,25 @@ Click a step to see its code. **✓** means done. **✗** means the step failed 
 
 Each step has up to 180 seconds. After that it is stopped, and Claude tries again with a smaller one.
 
-### Approve each step
+### Approve steps
 
-Turn on **Approve steps** for important files or files from other people.
+The menu under the message box decides when Claude waits for you:
 
-The pane then looks like the right side of the picture above:
+| Choice | What happens |
+|---|---|
+| **Ask before risky steps** (default) | Reading and normal edits run by themselves. You are asked before Claude deletes or clears something, or replaces a lot at once |
+| **Ask before every step** | You are asked each time, also before Claude reads. Good for important files and files from other people |
+| **Never ask** | Everything runs by itself |
 
-- **Allow** runs the step.
-- **Skip** leaves it out. Claude then asks what you want instead.
+The question looks like the right side of the picture above. **Allow** runs the step. **Skip** leaves it out, and Claude asks what you want instead. Click the step's name to see its code.
 
-Steps that only read also need approval, because Claude has to read before it can edit correctly.
+You are asked less when a change is easy to take back: deleting text in Word while **Track changes** is on, or a shape on a slide that can be restored. Deleting a whole slide always asks.
+
+The check looks at what Claude says and at the code of the step. It can miss something, so do not rely on it for a file you cannot lose.
 
 ### Check the result
 
-![Claude reports a total row added with a SUM formula](images/result.png)
+![Left: Claude reports a total row in Excel. Right: Claude lists the suggestions it made in Word](images/result.png)
 
 Claude says what it changed and where. In PowerPoint it also gets a picture of every slide it changed, up to 4 per step, with a list of shapes that overlap or leave the slide. It uses these to fix its own mistakes before it answers. This needs a recent PowerPoint or PowerPoint on the web.
 
@@ -248,7 +254,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 - **What Claude reads, and every file you attach, is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
 - **Chat history stays on your computer,** in `~/.claude/projects`, and can include document content.
 - **Claude in the pane works only on the open document.** Apart from the files you attach, it cannot read other files. It cannot run commands or use connectors.
-- **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Turn on **Approve steps**.
+- **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Choose **Ask before every step**.
 
 ## 9. Troubleshooting
 
@@ -306,4 +312,4 @@ Then reopen the pane. On the web, upload `manifest.xml` again if the name or ico
 3. Open **Keychain Access**, search for `localhost` and delete the certificate whose organization is `claude-addin-office`.
 4. Delete the `claude-addin-office` folder.
 
-The pane was captured with a sample document, so your answers will differ.
+The pictures show sample requests and answers, so yours will differ.

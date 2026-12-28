@@ -135,6 +135,8 @@
     }
   }
 
+  const canUndo = () => supports('1.8');
+
   /**
    * Remembers how slides were before Claude changed them, for one user request.
    * Call before() and after() around every step that changes slides.
@@ -146,12 +148,12 @@
     let start = [];
 
     return {
-      get any() { return supports('1.8') && saved.size + added.size > 0; },
+      get any() { return canUndo() && saved.size + added.size > 0; },
       get lost() { return lost.size; },
 
       async before(edits) {
         start = await ids(api);
-        if (!supports('1.8')) return;
+        if (!canUndo()) return;
         const need = [...new Set(edits)].filter((id) => start.includes(id) && !saved.has(id) && !added.has(id));
         try {
           await within(patience, async () => {
@@ -206,5 +208,5 @@
     };
   }
 
-  globalThis.slideTools = { read, ids, look, findProblems, makeUndo };
+  globalThis.slideTools = { read, ids, look, findProblems, makeUndo, canUndo };
 })();
