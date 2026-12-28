@@ -2,7 +2,8 @@
 // to Chrome over a WebSocket. `run` takes the place of Claude, so a test decides which steps arrive.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { makeHandler } from '../src/server.js';
@@ -81,12 +82,15 @@ export async function openPane({ run, host = 'PowerPoint', files = [], version =
     log: () => ev("document.getElementById('log').innerText"),
     shot: async (file) => writeFileSync(file, Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64')),
     async close() {
-      socket.close();
-      chrome.kill();
+      cdp('Browser.close'); // lets the helper processes finish too
+      const late = setTimeout(() => chrome.kill('SIGKILL'), 5000);
       await gone;
+      clearTimeout(late);
+      socket.close();
       server.closeAllConnections();
       server.close();
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+      // A helper process may still be writing for a moment, so try again when the folder is not empty.
+      await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };
 }
