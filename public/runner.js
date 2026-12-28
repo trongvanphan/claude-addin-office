@@ -85,7 +85,7 @@
     return { ok: true, text };
   }
 
-  async function runCode(code, { hostName, signal, limit = 60000 }) {
+  async function runCode(code, { hostName, signal, limit = 180000 }) {
     let over = false, timer;
     const api = guard(globalThis[hostName], () => over);
     const stopped = new Promise((resolve) => {

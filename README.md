@@ -27,7 +27,7 @@ npm run setup   # macOS asks for your password to trust the localhost certificat
 
 ## Good to know
 
-- Each step has 60 seconds. A step that runs longer is stopped, and Claude tries again with a smaller one.
+- Each step has 180 seconds. A step that runs longer is stopped, and Claude tries again with a smaller one.
 - Office on the web keeps its own copy of `manifest.xml`. After the name or icon changes, upload the file again.
 - Claude edits the document by running JavaScript (Office.js) in the pane. Turn on **Approve steps** to review each step first, especially with files from other people.
 - Save a copy before large edits. Not every change can be undone.

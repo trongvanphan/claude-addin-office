@@ -33,7 +33,7 @@ Your one tool, run_office_js, runs JavaScript in the task pane with the Office.j
 - If the user asks a question, answer it; change the document only when they ask for a change.
 - The code is the body of an async function. Use await, and return a JSON-serialisable value.
 - load() the properties you read, then await context.sync(). Each sync() can be a slow network round trip, so load everything first and sync once. Never call sync() inside a loop over shapes, cells or paragraphs.
-- A step is stopped after 60 seconds. Split long work into several steps.
+- A step is stopped after 180 seconds. Split long work into several steps.
 - For large documents, read a summary or a slice. Results over 60,000 characters are cut.
 - If code throws, read the error, fix the code and try again. An edit may have been partly applied, so check first.
 - After an edit, read it back to confirm it worked before you say it is done.

@@ -27,7 +27,7 @@ npm run setup   # macOS sẽ hỏi mật khẩu để tin chứng chỉ localhos
 
 ## Nên biết
 
-- Mỗi bước có 60 giây. Bước chạy lâu hơn sẽ bị dừng để Claude thử lại với phần việc nhỏ hơn.
+- Mỗi bước có 180 giây. Bước chạy lâu hơn sẽ bị dừng để Claude thử lại với phần việc nhỏ hơn.
 - Office trên web giữ bản sao riêng của `manifest.xml`. Khi đổi tên hoặc icon, hãy upload lại file này.
 - Claude sửa tài liệu bằng cách chạy JavaScript (Office.js) trong khung chat. Bật **Approve steps** để xem và duyệt từng bước, nhất là với file người khác gửi.
 - Lưu một bản sao trước khi sửa lớn. Không phải thay đổi nào cũng Undo được.
