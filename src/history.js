@@ -12,7 +12,7 @@ const MAX_EARLIER = 20000; // characters
 export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
   // Named by a hash, so the folder does not list the user's documents.
   const pathOf = (file) => join(dir, `${createHash('sha256').update(file).digest('hex')}.json`);
-  // By session, for documents without an address yet and for "Save as": the chat goes along.
+  // Session -> { file, entries }, so a document without an address yet and "Save as" keep the chat.
   const open = new Map();
 
   function load(file) {
@@ -39,17 +39,22 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
   /** Starts recording one request. `sessionId` is the chat that it goes on with, if any. */
   function record({ file, sessionId, text, files }) {
     const saved = load(file);
-    const entries = (sessionId && open.get(sessionId)) || (sessionId && saved?.sessionId === sessionId && saved.entries) || [];
+    const live = sessionId && open.get(sessionId);
+    const known = sessionId && saved?.sessionId === sessionId;
+    // One session must never belong to two documents, or each would show Claude the content of the other.
+    // So after "Save as" the new document goes on with a copy.
+    const fork = Boolean(sessionId && file && !known && !(live && (!live.file || live.file === file)));
+    const entries = live ? (fork ? [...live.entries] : live.entries) : known ? saved.entries : [];
     const earlier = tell(entries);
     entries.push({ kind: 'user', text, files });
     const steps = new Map();
-    let session, newText = true;
+    let session, newText = true, over = false;
 
     function keep() {
       if (!session) return; // Claude was not reached, so there is nothing to go on with
       entries.splice(0, entries.length - MAX_ENTRIES);
       open.delete(session);
-      open.set(session, entries);
+      open.set(session, { file: file || live?.file || '', entries });
       if (open.size > 50) open.delete(open.keys().next().value);
       try {
         if (file) save(file, { sessionId: session, entries });
@@ -60,9 +65,10 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
 
     return {
       earlier,
-      keep,
+      fork,
       /** Takes every event that goes to the pane. */
       add(e) {
+        if (over) return;
         const last = entries.at(-1);
         if (e.type === 'session') { session = e.sessionId; keep(); }
         else if (e.type === 'text_start') newText = true;
@@ -76,11 +82,18 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
           if (last.kind === 'steps') last.items.push(step);
           else entries.push({ kind: 'steps', items: [step] });
         } else if (e.type === 'error') entries.push({ kind: 'error', text: e.message });
-        else if (e.type === 'stopped') entries.push({ kind: 'note', text: 'Stopped.' });
       },
       result(id, ok) {
+        if (over) return;
         if (steps.has(id)) steps.get(id).ok = ok;
         keep();
+      },
+      /** Ends the recording. What still arrives from a stopped request is ignored, so it cannot bring back a deleted chat. */
+      end({ stopped = false } = {}) {
+        if (over) return;
+        if (stopped) entries.push({ kind: 'note', text: 'Stopped.' });
+        keep();
+        over = true;
       },
     };
   }

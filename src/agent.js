@@ -110,11 +110,12 @@ async function* oneMessage(content) {
  */
 /**
  * Sends one message and reports everything that happens through `send`.
+ * `fork` goes on with a copy of the chat and leaves the original as it is.
  * `earlier` is the chat so far in plain text, for when Claude's own copy of it is gone.
  */
-export async function runTurn({ text, earlier, sessionId, ...rest }) {
+export async function runTurn({ text, earlier, sessionId, fork, ...rest }) {
   try {
-    await ask({ text, sessionId, ...rest });
+    await ask({ text, sessionId, fork, ...rest });
   } catch (e) {
     // Claude Code deletes chats that were not used for some weeks.
     if (!sessionId || !/No conversation found/i.test(e.message)) throw e;
@@ -123,7 +124,7 @@ export async function runTurn({ text, earlier, sessionId, ...rest }) {
   }
 }
 
-async function ask({ host, apis, text, attachments, track, model, sessionId, abortController, send, callPane, run = query }) {
+async function ask({ host, apis, text, attachments, track, model, sessionId, fork, abortController, send, callPane, run = query }) {
   const cwd = workspace(); // an empty folder, so no project files or CLAUDE.md leak into the conversation
   mkdirSync(cwd, { recursive: true });
 
@@ -157,6 +158,7 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, abo
       abortController,
       model,
       resume: sessionId,
+      forkSession: Boolean(sessionId && fork),
       systemPrompt: systemPrompt(host, apis, track),
       // Only our own tool: no shell, no files, no user settings, hooks or connectors.
       tools: [],

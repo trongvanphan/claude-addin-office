@@ -273,9 +273,10 @@ const showText = (el, md) => { el.innerHTML = DOMPurify.sanitize(marked.parse(md
 // The address of the open file, which names its saved chat. Empty for a file that was never saved.
 const fileUrl = () => new Promise((resolve) => {
   const doc = Office.context.document;
-  if (doc.url || !doc.getFilePropertiesAsync) return resolve(doc.url || '');
-  setTimeout(resolve, 2000, ''); // never wait long for something this small
-  doc.getFilePropertiesAsync((r) => resolve(r.value?.url || ''));
+  const first = doc.url || ''; // from when the pane was opened, so wrong after "Save as"
+  if (!doc.getFilePropertiesAsync) return resolve(first);
+  setTimeout(resolve, 2000, first); // never wait long for something this small
+  doc.getFilePropertiesAsync((r) => resolve(r.value?.url || first));
 });
 
 // Goes on with the chat that this file had when the pane was closed.
