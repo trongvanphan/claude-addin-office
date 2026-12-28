@@ -193,6 +193,7 @@ One message can hold up to 20 files, 20 MB together. Attached files are sent to 
 - An empty document is filled without marks, because a new text full of them is hard to read.
 - If you already track changes yourself, your setting stays as it is. Otherwise Word goes back to normal after each step, so your own typing is not tracked.
 - Turn the option off to let Claude edit directly.
+- If you close the pane while Claude is editing a document that was never saved, tracking can stay on. Turn it off on the **Review** tab.
 
 ### Undo a change
 

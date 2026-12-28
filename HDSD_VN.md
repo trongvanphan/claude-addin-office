@@ -194,6 +194,7 @@ Nút **Track changes** dưới ô nhập được bật sẵn. Khi đó mọi ch
 - Tài liệu trống thì được viết thẳng vào, không đánh dấu, vì bài mới mà đầy dấu sửa sẽ rất khó đọc.
 - Nếu bạn vốn đang bật theo dõi thay đổi thì thiết lập của bạn được giữ nguyên. Nếu không, Word trở lại bình thường sau mỗi bước, nên phần bạn tự gõ không bị đánh dấu.
 - Tắt nút này nếu muốn Claude sửa thẳng.
+- Nếu bạn đóng khung chat đúng lúc Claude đang sửa một tài liệu chưa từng lưu, chế độ theo dõi có thể vẫn còn bật. Hãy tắt nó ở tab **Review**.
 
 ### Hoàn tác
 
