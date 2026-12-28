@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="pane-token" content="__TOKEN__">
+  <title>AI Assistant</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="/vendor/marked.js"></script>
+  <script src="/vendor/purify.js"></script>
+</head>
+<body>
+  <header>
+    <select id="model" aria-label="Model">
+      <option value="">Mặc định</option>
+      <option value="opus">Opus</option>
+      <option value="sonnet">Sonnet</option>
+      <option value="haiku">Haiku</option>
+    </select>
+    <label title="Hiện từng bước và chờ bạn đồng ý trước khi chạy"><input type="checkbox" id="ask"> Hỏi trước khi chạy</label>
+    <button id="new" type="button">Chat mới</button>
+  </header>
+  <main id="log" aria-live="polite"></main>
+  <form id="form">
+    <textarea id="input" rows="3" aria-label="Tin nhắn" placeholder="Bạn muốn làm gì với tài liệu này?"></textarea>
+    <button id="send" type="submit" disabled>Gửi</button>
+  </form>
+  <script src="/app.js"></script>
+</body>
+</html>

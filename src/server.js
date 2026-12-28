@@ -1,0 +1,169 @@
+import { createServer } from 'node:https';
+import { existsSync, readFileSync } from 'node:fs';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { extname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runTurn } from './agent.js';
+
+export const PORT = 52391; // also written in manifest.xml
+const root = new URL('../', import.meta.url);
+const at = (p) => fileURLToPath(new URL(p, root));
+
+// Fixed list, so no request path ever reaches the file system.
+const FILES = {
+  '/': 'public/index.html',
+  '/index.html': 'public/index.html',
+  '/app.js': 'public/app.js',
+  '/style.css': 'public/style.css',
+  '/icon-16.png': 'public/icon-16.png',
+  '/icon-32.png': 'public/icon-32.png',
+  '/icon-64.png': 'public/icon-64.png',
+  '/icon-80.png': 'public/icon-80.png',
+  '/vendor/marked.js': 'node_modules/marked/lib/marked.umd.js',
+  '/vendor/purify.js': 'node_modules/dompurify/dist/purify.min.js',
+  '/vendor/pptxgen.js': 'node_modules/pptxgenjs/dist/pptxgen.bundle.js',
+};
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
+
+// Claude's code runs in the pane (hence unsafe-eval). The rest of the policy stops that
+// code from sending document content anywhere with fetch, images or forms.
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self' 'unsafe-eval' https://appsforoffice.microsoft.com https://ajax.aspnetcdn.com",
+  "connect-src 'self'",
+  "img-src 'self' data: blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ');
+
+const HOSTS = new Set(['Word', 'Excel', 'PowerPoint']);
+const MODELS = new Set(['opus', 'sonnet', 'haiku']);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_BODY = 30 * 1024 * 1024;
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+async function readJson(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY) throw fail(413, 'Too large');
+    chunks.push(c);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw fail(400, 'Bad JSON');
+  }
+}
+
+export function makeHandler({ port = PORT, run = runTurn } = {}) {
+  // Other websites cannot read our page, so they cannot learn this and use the user's Claude account.
+  const token = randomBytes(32).toString('hex');
+  const pending = new Map(); // tool call id -> resolve
+  const okHosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
+
+  const authorised = (req) => {
+    const given = Buffer.from(String(req.headers['x-pane-token'] || ''));
+    return given.length === token.length && timingSafeEqual(given, Buffer.from(token));
+  };
+
+  async function chat(req, res) {
+    const b = await readJson(req);
+    if (typeof b.text !== 'string' || !b.text.trim()) throw fail(400, 'Empty message');
+    if (!HOSTS.has(b.host)) throw fail(400, 'Unknown host');
+    if (b.model && !MODELS.has(b.model)) throw fail(400, 'Unknown model');
+    if (b.sessionId && !UUID.test(b.sessionId)) throw fail(400, 'Bad session');
+
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    const send = (e) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(e) + '\n'); };
+    // Web views drop a connection that stays silent for about a minute.
+    const ping = setInterval(() => send({ type: 'ping' }), 15000);
+    const abortController = new AbortController();
+    const mine = new Set();
+    const release = () => {
+      for (const id of mine) pending.get(id)?.({ ok: false, error: 'Stopped by the user' });
+    };
+    res.on('close', () => { abortController.abort(); release(); });
+
+    const callPane = (call) => new Promise((resolve) => {
+      if (abortController.signal.aborted) return resolve({ ok: false, error: 'Stopped by the user' });
+      mine.add(call.id);
+      pending.set(call.id, (r) => { pending.delete(call.id); mine.delete(call.id); resolve(r); });
+      send({ type: 'tool', ...call });
+    });
+
+    try {
+      await run({
+        host: b.host,
+        apis: String(b.apis || 'unknown').slice(0, 500),
+        text: b.text,
+        model: b.model || undefined,
+        sessionId: b.sessionId || undefined,
+        abortController, send, callPane,
+      });
+    } catch (e) {
+      if (!abortController.signal.aborted) {
+        console.error(e);
+        send({ type: 'error', message: e.message });
+      }
+    } finally {
+      clearInterval(ping);
+      send({ type: 'done' });
+      res.end();
+    }
+  }
+
+  async function toolResult(req, res) {
+    const b = await readJson(req);
+    const resolve = pending.get(b.id);
+    if (!resolve) throw fail(404, 'No such call');
+    const str = (v) => (typeof v === 'string' ? v : undefined);
+    resolve({ ok: b.ok === true, text: str(b.text), image: str(b.image), error: str(b.error) });
+    res.writeHead(204).end();
+  }
+
+  return async (req, res) => {
+    try {
+      // Blocks DNS rebinding: a hostile domain pointed at 127.0.0.1 still sends its own name.
+      if (!okHosts.has(req.headers.host)) throw fail(403, 'Forbidden');
+      const path = req.url.split('?')[0];
+
+      if (req.method === 'POST' && (path === '/api/chat' || path === '/api/tool-result')) {
+        if (!authorised(req)) throw fail(403, 'Forbidden');
+        return await (path === '/api/chat' ? chat : toolResult)(req, res);
+      }
+      const file = Object.hasOwn(FILES, path) ? FILES[path] : null;
+      if (req.method !== 'GET' || !file) throw fail(404, 'Not found');
+
+      let body = readFileSync(at(file));
+      const headers = { 'Content-Type': TYPES[extname(file)], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+      if (file.endsWith('.html')) {
+        body = body.toString().replace('__TOKEN__', token);
+        headers['Content-Security-Policy'] = CSP;
+      }
+      res.writeHead(200, headers).end(body);
+    } catch (e) {
+      if (!e.status) console.error(e);
+      if (res.headersSent) res.end();
+      else res.writeHead(e.status || 500, { 'Content-Type': 'text/plain' }).end(e.status ? e.message : 'Server error');
+    }
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const key = at('certs/key.pem');
+  const cert = at('certs/cert.pem');
+  if (!existsSync(key) || !existsSync(cert)) {
+    console.error('No certificate yet. Run: npm run setup');
+    process.exit(1);
+  }
+  createServer({ key: readFileSync(key), cert: readFileSync(cert) }, makeHandler())
+    .on('error', (e) => {
+      console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Is the add-in server already running?` : e.message);
+      process.exit(1);
+    })
+    .listen(PORT, '127.0.0.1', () => console.log(`Ready on https://localhost:${PORT}. Keep this window open while you use Office.`));
+}
