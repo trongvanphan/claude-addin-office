@@ -202,7 +202,7 @@ Nút **Track changes** dưới ô nhập được bật sẵn. Khi đó mọi ch
 ![Nút Restore slides nằm dưới câu trả lời của Claude](docs/images/restore.png)
 
 - Chỉ hoàn tác được yêu cầu sửa slide gần nhất. Nút mất đi khi có yêu cầu mới sửa slide, khi bạn mở chat mới hoặc đóng khung chat.
-- Phần bạn tự sửa trên chính các slide đó sau yêu cầu cũng mất theo. Slide bạn tự thêm thì vẫn còn.
+- Phần bạn tự sửa trên chính các slide đó sau yêu cầu cũng mất theo. Slide bạn tự thêm thì vẫn còn, trừ khi bạn thêm đúng lúc Claude cũng đang thêm slide.
 - Comment và vài thứ đi kèm trên slide được trả lại có thể bị mất, vì PowerPoint đặt lại một bản sao.
 - Cần PowerPoint bản mới hoặc PowerPoint trên web.
 

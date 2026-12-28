@@ -27,7 +27,7 @@ function ask(history, options, answer = 'Done.', session = ID) {
   r.result('a', true);
   r.add({ type: 'text_start' });
   for (const text of answer) r.add({ type: 'text', text });
-  r.keep();
+  r.end();
   return r;
 }
 
@@ -70,13 +70,12 @@ test('a request that never reached Claude is not kept, a stopped one is', (t) =>
   const history = makeHistory(folder(t));
   const lost = history.record({ file: DECK, text: 'x', files: [] });
   lost.add({ type: 'error', message: 'Not signed in' });
-  lost.keep();
+  lost.end();
   assert.equal(history.load(DECK), null);
   const stopped = history.record({ file: DECK, text: 'y', files: [] });
   stopped.add({ type: 'session', sessionId: ID });
   stopped.add({ type: 'tool', id: 'b', summary: 'Working', code: '' });
-  stopped.add({ type: 'stopped' });
-  stopped.keep();
+  stopped.end({ stopped: true });
   assert.deepEqual(history.load(DECK).entries.map((e) => e.kind), ['user', 'steps', 'note']);
   assert.equal(history.load(DECK).entries[1].items[0].ok, false);
 });
@@ -100,6 +99,37 @@ test('old chats make room, names stay private, and a damaged file is only a new 
   if (process.platform !== 'win32') assert.equal(statSync(join(dir, mine)).mode & 0o777, 0o600);
   for (const name of readdirSync(dir)) writeFileSync(join(dir, name), '{"sess');
   assert.equal(history.load('/Users/x/Secret 4.pptx'), null);
+});
+
+test('after "Save as" the two documents share the past, but nothing after it', (t) => {
+  const history = makeHistory(folder(t));
+  const other = '99999999-2222-4333-8444-555555555555', copy = 'https://contoso.sharepoint.com/sites/x/Copy.pptx';
+  assert.equal(ask(history, { file: DECK, text: 'both' }).fork, false);
+  assert.equal(ask(history, { file: DECK, sessionId: ID, text: 'still both' }).fork, false);
+  assert.equal(ask(history, { file: copy, sessionId: ID, text: 'secret of the copy' }, 'Hi', other).fork, true);
+  assert.equal(ask(history, { file: copy, sessionId: other, text: 'more' }, 'Hi', other).fork, false);
+  const said = (file) => history.load(file).entries.filter((e) => e.kind === 'user').map((e) => e.text);
+  assert.deepEqual([said(DECK), history.load(DECK).sessionId], [['both', 'still both'], ID]);
+  assert.deepEqual([said(copy), history.load(copy).sessionId], [['both', 'still both', 'secret of the copy', 'more'], other]);
+  ask(history, { file: DECK, sessionId: ID, text: 'back in the first' });
+  assert.deepEqual(said(DECK), ['both', 'still both', 'back in the first']);
+  assert.equal(said(copy).length, 4);
+  history.forget(copy);
+  assert.equal(said(DECK).length, 3);
+});
+
+test('a stopped request cannot bring back a chat that was deleted meanwhile', (t) => {
+  const history = makeHistory(folder(t));
+  const r = history.record({ file: DECK, text: 'x', files: [] });
+  r.add({ type: 'session', sessionId: ID });
+  r.add({ type: 'tool', id: 'a', summary: 'Slow', code: '' });
+  r.end({ stopped: true });
+  assert.equal(history.load(DECK).entries.at(-1).text, 'Stopped.');
+  history.forget(DECK);
+  r.result('a', false); // Claude Code takes a moment to end
+  r.add({ type: 'text', text: 'late' });
+  r.end();
+  assert.equal(history.load(DECK), null);
 });
 
 test('a very long chat keeps its newest part', (t) => {
@@ -135,7 +165,7 @@ test('the saved chat needs the page token and a sensible address', async (t) => 
 test('when Claude Code no longer has the chat, Claude gets it as text and starts again', async () => {
   const calls = [], events = [];
   const run = ({ prompt, options }) => (async function* () {
-    calls.push([options.resume, prompt]);
+    calls.push([options.resume, prompt, options.forkSession]);
     if (options.resume) {
       yield { type: 'result', is_error: true, errors: [`No conversation found with session ID: ${options.resume}`] };
       throw new Error('Claude Code returned an error result');
@@ -143,8 +173,9 @@ test('when Claude Code no longer has the chat, Claude gets it as text and starts
     yield { type: 'system', subtype: 'init', session_id: ID };
   })();
   const base = { host: 'Word', apis: '', text: 'And now?', earlier: 'User: one', abortController: new AbortController(), send: (e) => events.push(e), run };
-  await runTurn({ ...base, sessionId: 'old' });
+  await runTurn({ ...base, sessionId: 'old', fork: true });
   assert.equal(calls.length, 2);
+  assert.deepEqual(calls.map((c) => c[2]), [true, false]);
   assert.equal(calls[1][0], undefined);
   assert.match(calls[1][1], /User: one[\s\S]*And now\?$/);
   assert.deepEqual(events, [{ type: 'session', sessionId: ID }]);
@@ -169,6 +200,27 @@ test('Claude that does not start is given up, and Stop still reaches it', async 
 });
 
 const options = { skip: !chromePath && !process.env.CI && 'Chrome is not installed', timeout: 60000 };
+
+test('the pane asks Office for the address each time, because it changes with "Save as"', options, async (t) => {
+  const asked = [];
+  const pane = await openPane({
+    host: 'Word',
+    setup: "window.doc = fakeWord(['Hello']); Object.assign(Office.context.document, { url: 'https://x/a.docx', getFilePropertiesAsync: (done) => done({ value: { url: window.now || 'https://x/a.docx' } }) });",
+    async run({ text, sessionId, fork, send }) {
+      asked.push([text, sessionId, fork]);
+      send({ type: 'session', sessionId: fork ? ID.replace('1111', '9999') : ID });
+      send({ type: 'text', text: 'ok' });
+    },
+  });
+  t.after(() => pane.close());
+  const said = async (text, n) => { await pane.say(text); await pane.until(`document.querySelectorAll('.bot').length === ${n}`); await pane.idle(); };
+  await said('one', 1);
+  await pane.ev("window.now = 'https://x/b.docx'");
+  await said('two', 2);
+  assert.deepEqual(asked, [['one', undefined, false], ['two', ID, true]]);
+  const saved = (url) => pane.ev(`post('/api/saved-chat', { file: '${url}' }).then((r) => r.json()).then((c) => c.entries.filter((e) => e.kind === 'user').map((e) => e.text))`);
+  assert.deepEqual([await saved('https://x/a.docx'), await saved('https://x/b.docx')], [['one'], ['one', 'two']]);
+});
 
 test('a reopened pane shows the chat of this file and goes on with it', options, async (t) => {
   const asked = [];

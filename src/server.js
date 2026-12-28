@@ -125,7 +125,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
     const release = () => {
       for (const id of mine) pending.get(id)?.({ ok: false, error: 'Stopped by the user' });
     };
-    res.on('close', () => { abortController.abort(); release(); });
+    res.on('close', () => { abortController.abort(); record.end({ stopped: true }); release(); });
 
     const callPane = (call) => new Promise((resolve) => {
       if (abortController.signal.aborted) return resolve({ ok: false, error: 'Stopped by the user' });
@@ -140,6 +140,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
         apis: String(b.apis || 'unknown').slice(0, 500),
         text: b.news ? `${b.text}\n\n${b.news}` : b.text,
         earlier: record.earlier,
+        fork: record.fork,
         attachments,
         track: b.track === true,
         model: b.model || undefined,
@@ -153,8 +154,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
       }
     } finally {
       clearInterval(ping);
-      if (abortController.signal.aborted) record.add({ type: 'stopped' });
-      record.keep();
+      record.end();
       send({ type: 'done' });
       res.end();
     }

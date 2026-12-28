@@ -59,6 +59,7 @@ function setButton(running) {
   $('send').title = running ? 'Stop' : 'Send';
   $('send').setAttribute('aria-label', $('send').title);
   $('new').disabled = running;
+  if (restoreRow) restoreRow.querySelector('button').disabled = running; // never while Claude may change slides
   document.body.classList.toggle('running', running);
 }
 
@@ -125,10 +126,13 @@ function offerRestore(undo) {
   b.prepend(icon('undo'));
   const info = make('span', '', undo.lost ? `${undo.lost} changed ${undo.lost === 1 ? 'slide has' : 'slides have'} no saved copy.` : '');
   b.onclick = async () => {
+    if (controller) return;
     b.disabled = $('send').disabled = true;
     info.textContent = 'Restoring…';
     try {
-      await undo.restore();
+      const done = queue.then(() => undo.restore());
+      queue = done.catch(() => {}); // later steps wait for it, also when it fails
+      await done;
       news = '[Note from the pane, not from the user: the user restored the slides to how they were before your last changes. Slide ids are different now, so read the slides again before you edit.]';
       row.replaceChildren('Slides restored.');
       restoreRow = null;
@@ -169,23 +173,30 @@ async function handleTool(e, signal, list, { undo, tracker }) {
   let result;
   const mode = $('approve').value;
   // Tracked edits in Word and slides with a saved copy can be taken back.
-  const undoable = Boolean(tracker || (undo && slideTools.canUndo()));
+  const undoable = Boolean(tracker || (undo && slideTools.canUndo() && !undo.lost));
   const why = mode === 'never' ? null : risk.findRisk(e, { host, undoable });
   if ((mode === 'all' || why) && !(await askUser(step, signal, why))) {
     result = { ok: false, error: 'The user declined this step. Do not try it another way. Ask what they want instead.' };
   } else if (!signal.aborted) {
     const changes = undo && e.edits;
-    if (changes) { restoreRow?.remove(); restoreRow = null; await undo.before(e.edits); }
+    let noted;
+    const note = () => (noted ??= undo.after().catch(() => {})); // once, and never in the way of the answer
     try {
+      if (changes) {
+        await undo.before(e.edits, e.code);
+        restoreRow?.remove(); // its copies are from before this change
+        restoreRow = null;
+      }
       // A step that only reads needs no tracking. If Claude does not say, assume that it writes.
-      if (e.edits !== false) await tracker?.before();
-      result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures });
+      if (e.edits !== false) {
+        await tracker?.before().catch((err) => { throw new Error(`Track Changes could not be turned on: ${err.message}. Tell the user; they can turn off "Track changes" under the message box.`); });
+      }
+      result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures, afterCode: changes && note });
+      if (changes) await note(); // also when the step failed or was stopped halfway
     } catch (err) {
-      result = { ok: false, error: `Not run, because Track Changes could not be turned on: ${err.message}. Tell the user; they can turn off "Track changes" under the message box.` };
-    } finally {
-      await tracker?.after(); // also when the step failed or was stopped halfway
+      result = { ok: false, error: `Not run: ${err.message}` };
     }
-    if (changes) await undo.after(); // also when the step failed or was stopped halfway
+    await tracker?.after().catch(() => {}); // if this fails, it is tried again when the request ends
   }
   finish(result?.ok, result?.error);
   if (!signal.aborted) await post('/api/tool-result', { id: e.id, ...result }, signal);
@@ -262,9 +273,10 @@ const showText = (el, md) => { el.innerHTML = DOMPurify.sanitize(marked.parse(md
 // The address of the open file, which names its saved chat. Empty for a file that was never saved.
 const fileUrl = () => new Promise((resolve) => {
   const doc = Office.context.document;
-  if (doc.url || !doc.getFilePropertiesAsync) return resolve(doc.url || '');
-  setTimeout(resolve, 2000, ''); // never wait long for something this small
-  doc.getFilePropertiesAsync((r) => resolve(r.value?.url || ''));
+  const first = doc.url || ''; // from when the pane was opened, so wrong after "Save as"
+  if (!doc.getFilePropertiesAsync) return resolve(first);
+  setTimeout(resolve, 2000, first); // never wait long for something this small
+  doc.getFilePropertiesAsync((r) => resolve(r.value?.url || first));
 });
 
 // Goes on with the chat that this file had when the pane was closed.
@@ -357,7 +369,9 @@ async function send(text) {
     endGroup();
     working.remove();
     setButton(false);
-    queue = queue.then(() => offerRestore(undo)); // after the last step has really ended
+    // After the last step has really ended:
+    queue = queue.then(() => offerRestore(undo));
+    if (host === 'Word') queue = queue.then(() => tracking.release(Word)).catch(() => {});
   }
 }
 
@@ -441,6 +455,7 @@ Office.onReady(async (info) => {
   try {
     apis = supportedApis();
     $('track-option').hidden = host !== 'Word' || !Office.context.requirements.isSetSupported('WordApi', '1.4');
+    if (host === 'Word') await tracking.recover(Word).catch(() => {});
     if (host === 'PowerPoint') await Promise.all(['/vendor/pptxgen.js', '/diagram.js'].map(loadScript));
     await openSavedChat().catch(() => {}); // a new chat works without it
     $('send').disabled = false;
