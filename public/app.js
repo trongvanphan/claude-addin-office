@@ -11,14 +11,52 @@ const post = (path, body, signal) => fetch(path, {
   headers: { 'Content-Type': 'application/json', 'X-Pane-Token': token },
 });
 
-function add(cls, text = '', tag = 'div') {
+const IDEAS = {
+  PowerPoint: ['Làm slide đang chọn trực quan hơn', 'Rút gọn chữ trên slide này', 'Thêm slide tóm tắt vào cuối'],
+  Word: ['Tóm tắt tài liệu này', 'Viết lại đoạn đang chọn cho rõ hơn', 'Tìm lỗi chính tả và chỗ khó hiểu'],
+  Excel: ['Giải thích bảng này', 'Thêm dòng tổng bằng công thức', 'Tìm số liệu bất thường'],
+};
+const HINTS = {
+  PowerPoint: 'Claude đọc và sửa được bài thuyết trình đang mở.',
+  Word: 'Claude đọc và sửa được tài liệu đang mở.',
+  Excel: 'Claude đọc và sửa được bảng tính đang mở.',
+};
+
+function make(tag, cls = '', text = '') {
   const el = document.createElement(tag);
   el.className = cls;
   el.textContent = text;
-  const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-  log.append(el);
-  if (stick) log.scrollTop = log.scrollHeight;
   return el;
+}
+
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
+// Runs a change to the log and stays at the bottom, unless the user scrolled up to read.
+function keepScroll(change) {
+  const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+  const value = change();
+  if (stick) log.scrollTop = log.scrollHeight;
+  return value;
+}
+
+function add(cls, text = '', tag = 'div') {
+  const el = make(tag, cls, text);
+  keepScroll(() => log.append(el));
+  return el;
+}
+
+function setButton(running) {
+  $('send').replaceChildren(icon(running ? 'stop' : 'send'));
+  $('send').title = running ? 'Dừng' : 'Gửi';
+  $('send').setAttribute('aria-label', $('send').title);
+  $('new').disabled = running;
+  document.body.classList.toggle('running', running);
 }
 
 function supportedApis() {
@@ -53,12 +91,12 @@ async function runCode(code) {
 
 function askUser(step, signal) {
   return new Promise((resolve) => {
-    const row = document.createElement('div');
-    row.className = 'ask';
+    const row = make('div', 'ask');
     const finish = (yes) => { row.remove(); resolve(yes); };
-    for (const [label, yes] of [['Chạy', true], ['Bỏ qua', false]]) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = label; b.onclick = () => finish(yes);
+    for (const [label, yes] of [['Cho phép', true], ['Bỏ qua', false]]) {
+      const b = make('button', '', label);
+      b.type = 'button';
+      b.onclick = () => finish(yes);
       row.append(b);
     }
     signal.addEventListener('abort', () => finish(false), { once: true });
@@ -68,25 +106,44 @@ function askUser(step, signal) {
   });
 }
 
-async function handleTool(e, signal) {
-  const step = add('step', '', 'details');
-  const summary = document.createElement('summary');
-  const pre = document.createElement('pre');
-  pre.textContent = e.code;
-  step.append(summary, pre);
-  summary.textContent = `… ${e.summary}`;
+// One collapsible list for a run of steps. It is open while they run and folds when they end.
+function addGroup() {
+  const el = add('steps', '', 'details');
+  el.open = true;
+  const label = make('span', '', 'Đang thực hiện');
+  const head = make('summary');
+  head.append(icon('chevron'), label);
+  const list = make('ol');
+  el.append(head, list);
+  return {
+    list,
+    finish() {
+      el.open = false;
+      label.textContent = `Đã thực hiện ${list.children.length} bước`;
+    },
+  };
+}
+
+async function handleTool(e, signal, list) {
+  const item = make('li', 'step');
+  const step = make('details');
+  const head = make('summary');
+  const pre = make('pre', '', e.code);
+  head.append(make('span', 'spin'), make('span', '', e.summary));
+  step.append(head, pre);
+  item.append(step);
+  keepScroll(() => list.append(item));
 
   let result;
   if ($('ask').checked && !(await askUser(step, signal))) {
     result = { ok: false, error: 'The user declined this step. Ask what they want instead.' };
-  } else if (signal.aborted) {
-    return;
-  } else {
+  } else if (!signal.aborted) {
     result = await runCode(e.code);
   }
   step.open = false;
-  summary.textContent = `${result.ok ? '✓' : '✗'} ${e.summary}`;
-  if (!result.ok) pre.textContent += `\n\n// ${result.error}`;
+  item.classList.add(result?.ok ? 'ok' : 'fail');
+  head.firstChild.replaceWith(icon(result?.ok ? 'ok' : 'fail'));
+  if (result && !result.ok) pre.textContent += `\n\n// ${result.error}`;
   if (!signal.aborted) await post('/api/tool-result', { id: e.id, ...result }, signal);
 }
 
@@ -105,13 +162,21 @@ async function* lines(body) {
 }
 
 async function send(text) {
+  $('welcome').hidden = true;
   add('user', text);
+  log.scrollTop = log.scrollHeight;
   controller = new AbortController();
   const { signal } = controller;
-  $('send').textContent = 'Dừng';
-  $('new').disabled = true;
-  const busy = add('busy', 'Đang xử lý…');
-  let bot = null, md = '', finished = false;
+  setButton(true);
+
+  const working = add('working');
+  const time = make('span', '', 'Đang suy nghĩ…');
+  working.append(make('span', 'spin'), time);
+  const began = Date.now();
+  const clock = setInterval(() => { time.textContent = `Đang làm việc… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
+
+  let bot = null, md = '', group = null, finished = false;
+  const endGroup = () => { group?.finish(); group = null; };
 
   try {
     const res = await post('/api/chat', { text, host, apis, sessionId, model: $('model').value }, signal);
@@ -123,54 +188,85 @@ async function send(text) {
       else if (e.type === 'text_start') { bot = null; md = ''; }
       else if (e.type === 'text') {
         md += e.text;
-        bot ||= add('bot');
-        const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-        bot.innerHTML = DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form'] });
-        log.append(busy);
-        if (stick) log.scrollTop = log.scrollHeight;
+        keepScroll(() => {
+          if (!bot) { endGroup(); bot = add('bot'); }
+          bot.innerHTML = DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form'] });
+          log.append(working);
+        });
       } else if (e.type === 'tool') {
+        group ||= addGroup();
         // Not awaited, so pings and the end of the stream are still read.
-        handleTool(e, signal).catch((err) => { if (!signal.aborted) add('error', err.message); });
-        log.append(busy);
+        handleTool(e, signal, group.list).catch((err) => { if (!signal.aborted) add('error', err.message); });
+        keepScroll(() => log.append(working));
       } else if (e.type === 'error') add('error', e.message);
       else if (e.type === 'done') finished = true;
     }
     if (!finished) throw new Error('Mất kết nối với server. Hãy kiểm tra cửa sổ đang chạy "npm start".');
   } catch (err) {
-    if (signal.aborted) add('busy', 'Đã dừng.');
+    if (signal.aborted) add('note', 'Đã dừng.');
     else add('error', err instanceof TypeError ? 'Không gọi được server. Hãy chạy "npm start" rồi thử lại.' : err.message);
   } finally {
     controller.abort(); // closes any step still waiting for an answer
     controller = null;
-    busy.remove();
-    $('send').textContent = 'Gửi';
-    $('new').disabled = false;
+    clearInterval(clock);
+    endGroup();
+    working.remove();
+    setButton(false);
   }
 }
+
+const input = $('input');
+const fit = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; };
+input.addEventListener('input', fit);
 
 $('form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   if (controller) return controller.abort();
-  const text = $('input').value.trim();
-  if (!text) return;
-  $('input').value = '';
+  const text = input.value.trim();
+  if (!text || $('send').disabled) return;
+  input.value = '';
+  fit();
   send(text);
 });
-$('input').addEventListener('keydown', (ev) => {
+input.addEventListener('keydown', (ev) => {
   // isComposing: Enter also confirms a word in Vietnamese input methods.
   if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
   ev.preventDefault();
   if (!controller) $('form').requestSubmit();
 });
-$('new').addEventListener('click', () => { sessionId = undefined; log.replaceChildren(); $('input').focus(); });
+$('new').addEventListener('click', () => {
+  sessionId = undefined;
+  log.replaceChildren($('welcome'));
+  $('welcome').hidden = false;
+  input.focus();
+});
+
+// Remember the two settings. Some browsers block storage inside Office on the web.
+for (const [id, prop] of [['model', 'value'], ['ask', 'checked']]) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(id));
+    if (saved !== null) $(id)[prop] = saved;
+  } catch { /* keep the default */ }
+  $(id).addEventListener('change', () => {
+    try { localStorage.setItem(id, JSON.stringify($(id)[prop])); } catch { /* not remembered */ }
+  });
+}
 
 Office.onReady(async (info) => {
   host = info.host;
-  if (!['Word', 'Excel', 'PowerPoint'].includes(host)) return add('error', 'Hãy mở khung này từ Word, Excel hoặc PowerPoint.');
+  if (!IDEAS[host]) return add('error', 'Hãy mở khung này từ Word, Excel hoặc PowerPoint.');
+  $('hint').textContent = HINTS[host];
+  for (const idea of IDEAS[host]) {
+    const b = make('button', '', idea);
+    b.type = 'button';
+    b.onclick = () => { if (!$('send').disabled) send(idea); };
+    $('ideas').append(b);
+  }
+  $('welcome').hidden = false;
   try {
     apis = supportedApis();
     if (host === 'PowerPoint') await loadScript('/vendor/pptxgen.js');
     $('send').disabled = false;
-    $('input').focus();
+    input.focus();
   } catch (e) { add('error', e.message); }
 });

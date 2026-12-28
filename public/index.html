@@ -4,27 +4,45 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="pane-token" content="__TOKEN__">
-  <title>AI Assistant</title>
+  <title>Claude-office</title>
+  <link rel="icon" href="/icon-32.png">
   <link rel="stylesheet" href="/style.css">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
   <script src="/vendor/marked.js"></script>
   <script src="/vendor/purify.js"></script>
 </head>
 <body>
-  <header>
-    <select id="model" aria-label="Model">
-      <option value="">Mặc định</option>
-      <option value="opus">Opus</option>
-      <option value="sonnet">Sonnet</option>
-      <option value="haiku">Haiku</option>
-    </select>
-    <label title="Hiện từng bước và chờ bạn đồng ý trước khi chạy"><input type="checkbox" id="ask"> Hỏi trước khi chạy</label>
-    <button id="new" type="button">Chat mới</button>
-  </header>
-  <main id="log" aria-live="polite"></main>
+  <svg hidden>
+    <symbol id="i-new" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+    <symbol id="i-send" viewBox="0 0 20 20"><path d="M10 16V4.5M5 9.5l5-5 5 5"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 20 20"><rect x="6" y="6" width="8" height="8" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-ok" viewBox="0 0 20 20"><path d="M5 10.5l3.5 3.5L15 6.5"/></symbol>
+    <symbol id="i-fail" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 20 20"><path d="M7.5 5l5 5-5 5"/></symbol>
+  </svg>
+
+  <main id="log" aria-live="polite">
+    <section id="welcome" hidden>
+      <img src="/icon-80.png" alt="" width="40" height="40">
+      <h1>Bạn muốn làm gì?</h1>
+      <p id="hint"></p>
+      <div id="ideas"></div>
+    </section>
+  </main>
+
   <form id="form">
-    <textarea id="input" rows="3" aria-label="Tin nhắn" placeholder="Bạn muốn làm gì với tài liệu này?"></textarea>
-    <button id="send" type="submit" disabled>Gửi</button>
+    <textarea id="input" rows="1" aria-label="Tin nhắn" placeholder="Nhắn cho Claude…"></textarea>
+    <div class="tools">
+      <button id="new" type="button" class="icon" title="Chat mới" aria-label="Chat mới"><svg><use href="#i-new"/></svg></button>
+      <select id="model" aria-label="Model" title="Model">
+        <option value="">Mặc định</option>
+        <option value="opus">Opus</option>
+        <option value="sonnet">Sonnet</option>
+        <option value="haiku">Haiku</option>
+      </select>
+      <label class="toggle" title="Hiện từng bước và chờ bạn đồng ý trước khi chạy"><input type="checkbox" id="ask"><span>Duyệt từng bước</span></label>
+      <button id="send" type="submit" class="icon" title="Gửi" aria-label="Gửi" disabled><svg><use href="#i-send"/></svg></button>
+    </div>
   </form>
   <script src="/app.js"></script>
 </body>

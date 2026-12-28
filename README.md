@@ -1,4 +1,4 @@
-# AI Assistant cho Word, Excel, PowerPoint
+# Claude-office
 
 Khung chat trong Office, dùng Claude để đọc và sửa tài liệu đang mở. Chạy trên máy bạn, bằng tài khoản Claude đang đăng nhập trong Claude Code.
 
@@ -19,13 +19,13 @@ npm run setup   # macOS sẽ hỏi mật khẩu để tin chứng chỉ localhos
 
 1. Chạy `npm start` và để cửa sổ đó mở.
 2. Mở Word, Excel hoặc PowerPoint. Lần đầu cần thoát hẳn rồi mở lại.
-3. Vào **Home > Add-ins**, chọn **AI Assistant (local)**. Sau đó có nút **AI Assistant** trên tab Home.
+3. Vào **Home > Add-ins**, chọn **Claude-office**. Sau đó có nút **Claude-office** trên tab Home.
 
 **Office trên web:** ở hộp thoại *Upload My Add-in*, chọn file `manifest.xml`. Trình duyệt có thể hỏi quyền truy cập mạng nội bộ; hãy đồng ý, vì khung chat nằm ở `localhost`.
 
 ## Nên biết
 
-- Claude sửa tài liệu bằng cách chạy JavaScript (Office.js) trong khung chat. Bật **Hỏi trước khi chạy** để xem và duyệt từng bước, nhất là với file người khác gửi.
+- Claude sửa tài liệu bằng cách chạy JavaScript (Office.js) trong khung chat. Bật **Duyệt từng bước** để xem và duyệt từng bước, nhất là với file người khác gửi.
 - Lưu một bản sao trước khi sửa lớn. Không phải thay đổi nào cũng Undo được.
 - Nội dung Claude đọc được gửi tới Anthropic theo tài khoản của bạn. Lịch sử chat nằm trong `~/.claude/projects`.
 - Claude trong add-in không có quyền chạy lệnh, đọc file trên máy hay dùng connector.

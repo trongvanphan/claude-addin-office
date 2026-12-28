@@ -4,13 +4,13 @@
   xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
   xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
   <Id>7c0b6d0e-5f0b-4c39-9a55-2f1f5d1f8e63</Id>
-  <Version>1.0.0.0</Version>
+  <Version>1.1.0.0</Version>
   <ProviderName>Personal</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
-  <DisplayName DefaultValue="AI Assistant (local)"/>
+  <DisplayName DefaultValue="Claude-office"/>
   <Description DefaultValue="Personal task pane that edits the open document through Claude Code on this computer"/>
-  <IconUrl DefaultValue="https://localhost:52391/icon-32.png"/>
-  <HighResolutionIconUrl DefaultValue="https://localhost:52391/icon-64.png"/>
+  <IconUrl DefaultValue="https://localhost:52391/icon-32.png?v=2"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:52391/icon-64.png?v=2"/>
   <SupportUrl DefaultValue="https://localhost:52391/index.html"/>
   <AppDomains>
     <AppDomain>https://localhost:52391</AppDomain>
@@ -125,16 +125,16 @@
     </Hosts>
     <Resources>
       <bt:Images>
-        <bt:Image id="Icon.16" DefaultValue="https://localhost:52391/icon-16.png"/>
-        <bt:Image id="Icon.32" DefaultValue="https://localhost:52391/icon-32.png"/>
-        <bt:Image id="Icon.80" DefaultValue="https://localhost:52391/icon-80.png"/>
+        <bt:Image id="Icon.16" DefaultValue="https://localhost:52391/icon-16.png?v=2"/>
+        <bt:Image id="Icon.32" DefaultValue="https://localhost:52391/icon-32.png?v=2"/>
+        <bt:Image id="Icon.80" DefaultValue="https://localhost:52391/icon-80.png?v=2"/>
       </bt:Images>
       <bt:Urls>
         <bt:Url id="Pane.Url" DefaultValue="https://localhost:52391/index.html"/>
       </bt:Urls>
       <bt:ShortStrings>
-        <bt:String id="Group.Label" DefaultValue="AI Assistant"/>
-        <bt:String id="Button.Label" DefaultValue="AI Assistant"/>
+        <bt:String id="Group.Label" DefaultValue="Claude-office"/>
+        <bt:String id="Button.Label" DefaultValue="Claude-office"/>
       </bt:ShortStrings>
       <bt:LongStrings>
         <bt:String id="Button.Tip" DefaultValue="Chat with Claude about the open document and let it edit"/>
