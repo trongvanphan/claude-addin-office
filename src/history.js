@@ -14,6 +14,7 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
   const pathOf = (file) => join(dir, `${createHash('sha256').update(file).digest('hex')}.json`);
   // Session -> { file, entries }, so a document without an address yet and "Save as" keep the chat.
   const open = new Map();
+  const running = new Set(); // requests that are being recorded
 
   function load(file) {
     if (!file) return null;
@@ -48,6 +49,8 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
     const earlier = tell(entries);
     entries.push({ kind: 'user', text, files });
     const steps = new Map();
+    const me = { file, deleted: false };
+    running.add(me);
     let session, newText = true, over = false;
 
     function keep() {
@@ -57,7 +60,7 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
       open.set(session, { file: file || live?.file || '', entries });
       if (open.size > 50) open.delete(open.keys().next().value);
       try {
-        if (file) save(file, { sessionId: session, entries });
+        if (file && !me.deleted) save(file, { sessionId: session, entries });
       } catch (e) {
         console.error('Could not save the chat:', e.message); // the chat itself goes on
       }
@@ -94,11 +97,17 @@ export function makeHistory(dir, { maxFiles = MAX_FILES } = {}) {
         if (stopped) entries.push({ kind: 'note', text: 'Stopped.' });
         keep();
         over = true;
+        running.delete(me);
       },
     };
   }
 
-  return { load, record, forget: (file) => rmSync(pathOf(file), { force: true }) };
+  function forget(file) {
+    rmSync(pathOf(file), { force: true });
+    for (const r of running) if (r.file === file) r.deleted = true; // a request that is just being stopped must not save it again
+  }
+
+  return { load, record, forget };
 }
 
 // The chat in plain text, for Claude when its own memory of it is gone.

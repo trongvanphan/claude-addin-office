@@ -130,6 +130,12 @@ test('a stopped request cannot bring back a chat that was deleted meanwhile', (t
   r.add({ type: 'text', text: 'late' });
   r.end();
   assert.equal(history.load(DECK), null);
+
+  const second = history.record({ file: DECK, text: 'y', files: [] });
+  second.add({ type: 'session', sessionId: ID });
+  history.forget(DECK); // even before the server noticed the stop
+  second.end({ stopped: true });
+  assert.equal(history.load(DECK), null);
 });
 
 test('a very long chat keeps its newest part', (t) => {
