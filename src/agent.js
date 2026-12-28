@@ -1,11 +1,8 @@
 import { mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-
-// Empty folder, so no project files or CLAUDE.md leak into the conversation.
-const cwd = fileURLToPath(new URL('../workspace/', import.meta.url));
+import { workspace } from './home.js';
 
 const HOST_NOTES = {
   Excel: `Host: Excel. Start with Excel.run. Read context.workbook.getSelectedRange() when the user says "this" or "here".
@@ -127,6 +124,7 @@ export async function runTurn({ text, earlier, sessionId, ...rest }) {
 }
 
 async function ask({ host, apis, text, attachments, track, model, sessionId, abortController, send, callPane, run = query }) {
+  const cwd = workspace(); // an empty folder, so no project files or CLAUDE.md leak into the conversation
   mkdirSync(cwd, { recursive: true });
 
   const office = createSdkMcpServer({

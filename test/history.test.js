@@ -9,6 +9,7 @@ import { makeHandler } from '../src/server.js';
 import { runTurn } from '../src/agent.js';
 import { chromePath, openPane } from './browser.js';
 
+process.env.CLAUDE_OFFICE_HOME = join(tmpdir(), 'claude-office-test'); // keep tests out of the real folder
 const ID = '11111111-2222-4333-8444-555555555555';
 const DECK = 'https://contoso.sharepoint.com/sites/x/Plan.pptx';
 

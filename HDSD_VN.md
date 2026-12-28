@@ -253,7 +253,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 
 - **Lưu một bản sao trước khi sửa lớn.** Phần [hoàn tác](#hoàn-tác) không khôi phục được mọi thứ.
 - **Phần Claude đọc và mọi file bạn đính kèm sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
-- **Lịch sử chat nằm trên máy bạn** và có thể chứa nội dung tài liệu. Các cuộc chat hiện trong khung, của 200 file gần nhất, nằm trong thư mục `workspace/chats` của Claude-office. Bấm **+** để xoá cuộc chat của file đang mở. Claude Code giữ một bản riêng trong `~/.claude/projects`.
+- **Lịch sử chat nằm trên máy bạn** và có thể chứa nội dung tài liệu. Các cuộc chat hiện trong khung, của 200 file gần nhất, nằm trong `~/Library/Application Support/claude-office`. Bấm **+** để xoá cuộc chat của file đang mở. Claude Code giữ một bản riêng trong `~/.claude/projects`.
 - **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Ngoài file bạn đính kèm, nó không đọc được file khác. Nó cũng không chạy được lệnh và không dùng được connector.
 - **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy chọn **Ask before every step**.
 
@@ -311,7 +311,10 @@ Sau đó mở lại khung chat. Nếu dùng Office trên web và bản mới đ�
    rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml
    ```
 3. Mở **Keychain Access**, tìm `localhost` và xoá chứng chỉ có tổ chức là `claude-addin-office`.
-4. Xoá thư mục `claude-addin-office`.
+4. Xoá thư mục `claude-addin-office`, và các cuộc chat đã lưu:
+   ```sh
+   rm -r ~/Library/Application\ Support/claude-office
+   ```
 
 ## 12. Giải thích từ ngữ
 

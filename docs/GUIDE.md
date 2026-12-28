@@ -252,7 +252,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 
 - **Save a copy before large edits.** [Undo](#undo-a-change) does not bring back everything.
 - **What Claude reads, and every file you attach, is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
-- **Chat history stays on your computer** and can include document content. The chats shown in the pane, for the last 200 files, are in the `workspace/chats` folder of Claude-office. Press **+** to delete the one of the open file. Claude Code keeps its own copy in `~/.claude/projects`.
+- **Chat history stays on your computer** and can include document content. The chats shown in the pane, for the last 200 files, are in `~/Library/Application Support/claude-office`. Press **+** to delete the one of the open file. Claude Code keeps its own copy in `~/.claude/projects`.
 - **Claude in the pane works only on the open document.** Apart from the files you attach, it cannot read other files. It cannot run commands or use connectors.
 - **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Choose **Ask before every step**.
 
@@ -310,6 +310,9 @@ Then reopen the pane. On the web, upload `manifest.xml` again if the name or ico
    rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml
    ```
 3. Open **Keychain Access**, search for `localhost` and delete the certificate whose organization is `claude-addin-office`.
-4. Delete the `claude-addin-office` folder.
+4. Delete the `claude-addin-office` folder, and the saved chats:
+   ```sh
+   rm -r ~/Library/Application\ Support/claude-office
+   ```
 
 The pictures show sample requests and answers, so yours will differ.

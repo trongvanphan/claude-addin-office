@@ -1,10 +1,11 @@
 import { createServer } from 'node:https';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { extname } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runTurn } from './agent.js';
 import { makeHistory } from './history.js';
+import { workspace } from './home.js';
 
 export const PORT = 52391; // also written in manifest.xml
 const root = new URL('../', import.meta.url);
@@ -90,7 +91,7 @@ async function readJson(req) {
   }
 }
 
-export function makeHandler({ port = PORT, run = runTurn, chats = at('workspace/chats') } = {}) {
+export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace(), 'chats') } = {}) {
   const history = makeHistory(chats);
   // Other websites cannot read our page, so they cannot learn this and use the user's Claude account.
   const token = randomBytes(32).toString('hex');
