@@ -1,0 +1,268 @@
+# Hướng dẫn sử dụng Claude-office
+
+[English](docs/GUIDE.md)
+
+**Claude-office** là khung chat nằm ngay trong Word, Excel và PowerPoint. Bạn nhắn điều muốn làm, Claude đọc tài liệu đang mở rồi sửa trực tiếp trong đó, không cần copy qua lại.
+
+Phù hợp nếu bạn dùng Mac, có gói Claude trả phí và muốn trợ lý AI trong Office. Để cài, bạn chỉ cần biết mở Terminal và dán lệnh.
+
+**Mục lục**
+
+1. [Cách hoạt động](#1-cách-hoạt-động)
+2. [Cần chuẩn bị](#2-cần-chuẩn-bị)
+3. [Cài đặt](#3-cài-đặt)
+4. [Mở khung chat](#4-mở-khung-chat)
+5. [Làm quen giao diện](#5-làm-quen-giao-diện)
+6. [Cách dùng](#6-cách-dùng)
+7. [Mẹo để có kết quả tốt](#7-mẹo-để-có-kết-quả-tốt)
+8. [An toàn và quyền riêng tư](#8-an-toàn-và-quyền-riêng-tư)
+9. [Xử lý lỗi](#9-xử-lý-lỗi)
+10. [Câu hỏi thường gặp](#10-câu-hỏi-thường-gặp)
+11. [Cập nhật và gỡ cài đặt](#11-cập-nhật-và-gỡ-cài-đặt)
+12. [Giải thích từ ngữ](#12-giải-thích-từ-ngữ)
+
+## 1. Cách hoạt động
+
+```
+┌─────────────── Máy của bạn ────────────────┐
+│                                            │
+│  Word / Excel / PowerPoint                 │
+│  ┌──────────────┐      ┌────────────────┐  │      ┌───────────┐
+│  │  Khung chat  │ ◀──▶ │ Server nhỏ     │ ◀┼────▶ │  Claude   │
+│  │ đọc, sửa file│      │ (npm start)    │  │      │(Anthropic)│
+│  └──────────────┘      └────────────────┘  │      └───────────┘
+└────────────────────────────────────────────┘
+```
+
+1. Bạn gõ yêu cầu trong khung chat.
+2. **Server** trên máy bạn chuyển yêu cầu tới Claude, bằng tài khoản Claude của chính bạn.
+3. Claude gửi lại từng **bước**, ví dụ "đọc bảng" rồi "thêm dòng tổng". Khung chat chạy bước đó trong tài liệu.
+4. Claude đọc lại kết quả rồi báo đã sửa gì.
+
+Vì vậy server phải đang chạy thì khung chat mới hoạt động.
+
+## 2. Cần chuẩn bị
+
+| Cần có | Kiểm tra | Nếu chưa có |
+|---|---|---|
+| Máy Mac | | Script cài đặt chưa hỗ trợ Windows và Linux |
+| Word, Excel hoặc PowerPoint | | Bản trên máy hoặc trên web đều được; bản càng mới càng nhiều tính năng |
+| Node.js 22 trở lên | `node --version` | Tải ở [nodejs.org](https://nodejs.org) |
+| Git | `git --version` | macOS sẽ tự hỏi cài khi bạn chạy lệnh này |
+| Claude Code | `claude --version` | `curl -fsSL https://claude.ai/install.sh \| bash` |
+| Gói Claude trả phí | | Pro, Max, Team hoặc Enterprise; gói miễn phí không dùng được |
+
+Sau khi cài Claude Code, chạy `claude` một lần và đăng nhập trên trình duyệt. Kiểm tra bằng:
+
+```sh
+claude auth status
+```
+
+Kết quả có `"loggedIn": true` là được.
+
+> Mỗi người tự cài trên máy mình và đăng nhập tài khoản Claude của mình. Đừng dùng chung một tài khoản hay một server.
+>
+> Nếu dùng máy hoặc tài liệu công ty, hãy hỏi IT trước xem có được cài add-in riêng và dùng Claude với tài liệu đó không.
+
+## 3. Cài đặt
+
+Chỉ làm một lần. Mở **Terminal** (nhấn `⌘ + Space`, gõ `Terminal`) rồi chạy lần lượt:
+
+```sh
+git clone https://github.com/trongvanphan/claude-addin-office.git
+cd claude-addin-office
+npm install
+npm run setup
+```
+
+Lệnh cuối sẽ hỏi mật khẩu Mac để máy tin **chứng chỉ** của khung chat. Kết quả đúng trông như sau (dòng đầu chỉ có ở lần đầu tiên):
+
+```
+Created a certificate in certs/
+macOS will ask for your password to trust the certificate...
+Certificate is trusted.
+Word: add-in installed
+Excel: add-in installed
+Powerpoint: add-in installed
+
+Done. Now run "npm start", then quit and reopen Office.
+```
+
+App nào báo `not found, skipped` nghĩa là máy bạn chưa cài hoặc chưa từng mở app đó. Hãy mở app một lần rồi chạy lại `npm run setup`. Nếu bạn chỉ dùng Office trên web thì bỏ qua thông báo này.
+
+## 4. Mở khung chat
+
+### Bước 1: chạy server
+
+Mỗi lần muốn dùng, mở Terminal trong thư mục `claude-addin-office` và chạy:
+
+```sh
+npm start
+```
+
+Thấy dòng `Ready on https://localhost:52391` là được. **Để nguyên cửa sổ này** trong lúc dùng Office. Muốn tắt thì nhấn `Ctrl + C`.
+
+### Bước 2a: Office cài trên máy
+
+1. Thoát hẳn app bằng `⌘ + Q` rồi mở lại. Chỉ cần làm ở lần đầu.
+2. Mở một tài liệu.
+3. Vào **Home > Add-ins** và chọn **Claude-office**.
+
+Từ lần sau, bấm nút **Claude-office** trên tab Home.
+
+### Bước 2b: Office trên web
+
+1. Mở tài liệu trên trình duyệt, vào **Home > Add-ins** rồi mở phần quản lý add-in để tới cửa sổ **Office Add-ins**. Tên menu có thể khác nhau tuỳ phiên bản.
+2. Làm theo số trong hình: **(1)** bấm **Upload My Add-in**, **(2)** bấm **Browse** và chọn file `manifest.xml` trong thư mục `claude-addin-office`, **(3)** bấm **Upload**.
+
+<img src="docs/images/upload.png" width="600" alt="Cửa sổ Upload Add-in với ba bước được đánh số">
+
+3. Nếu trình duyệt hỏi quyền truy cập mạng nội bộ, chọn cho phép. Khung chat nằm trên máy bạn nên cần quyền này.
+
+Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắt tính năng này. Hãy hỏi IT.
+
+## 5. Làm quen giao diện
+
+<img src="docs/images/tour.png" width="360" alt="Khung chat với các phần được đánh số từ 1 đến 6">
+
+| Số | Phần | Dùng để |
+|---|---|---|
+| 1 | Gợi ý | Bấm để chạy ngay một việc thường gặp. Gợi ý thay đổi theo app |
+| 2 | Ô nhập | Gõ yêu cầu. `Enter` để gửi, `Shift + Enter` để xuống dòng |
+| 3 | Dấu **+** | Bắt đầu chat mới. Claude sẽ quên cuộc chat cũ |
+| 4 | Model | Chọn Opus, Sonnet hoặc Haiku. **Default** dùng model mặc định của tài khoản |
+| 5 | **Approve steps** | Bật lên thì mỗi bước phải chờ bạn duyệt |
+| 6 | Gửi / Dừng | Khi Claude đang làm, nút này thành ô vuông để dừng |
+
+Khung chat và phần cài đặt dùng tiếng Anh, nhưng bạn cứ nhắn tiếng Việt, Claude sẽ trả lời tiếng Việt.
+
+## 6. Cách dùng
+
+### Gửi yêu cầu và theo dõi
+
+<img src="docs/images/running.png" width="360" alt="Claude đang làm việc, có danh sách bước và thời gian">
+
+Bấm vào một bước để xem code của nó. Dấu **✓** là xong. Dấu **✗** là bước đó lỗi hoặc bị bỏ qua; thường Claude sẽ tự thử cách khác nên bạn không cần làm gì.
+
+Mỗi bước có tối đa 180 giây. Quá thời gian, bước bị dừng và Claude thử lại với phần việc nhỏ hơn.
+
+### Duyệt từng bước
+
+Bật **Approve steps** khi làm với file quan trọng hoặc file người khác gửi.
+
+<img src="docs/images/approve.png" width="360" alt="Một bước đang chờ duyệt với nút Allow và Skip">
+
+- **Allow:** cho bước này chạy.
+- **Skip:** bỏ qua. Claude sẽ hỏi bạn muốn làm thế nào.
+
+Ngay cả bước chỉ đọc cũng cần duyệt, vì Claude phải đọc thì mới sửa đúng.
+
+### Xem kết quả
+
+<img src="docs/images/result.png" width="360" alt="Claude báo đã thêm dòng tổng bằng công thức SUM">
+
+Claude nói rõ đã sửa gì và ở đâu. Hãy nhìn lại tài liệu trước khi lưu hoặc gửi đi.
+
+### Ví dụ để thử
+
+| App | Câu lệnh |
+|---|---|
+| Excel | `Thêm dòng tổng vào cuối bảng này, dùng công thức SUM` |
+| Excel | `Thêm cột tỷ lệ phần trăm của từng tháng so với tổng` |
+| Excel | `Tìm các số bất thường trong cột D và giải thích` |
+| Word | `Tóm tắt tài liệu này trong 5 ý` |
+| Word | `Viết lại đoạn đang chọn cho ngắn và trang trọng hơn` |
+| Word | `Tạo bảng so sánh từ ba đoạn đang chọn` |
+| PowerPoint | `Làm slide 5 trực quan hơn, giữ phong cách của slide 4` |
+| PowerPoint | `Thêm slide cuối tóm tắt slide 1 đến 20` |
+| PowerPoint | `Thêm slide có biểu đồ cột: T1=100, T2=250, T3=175` |
+
+## 7. Mẹo để có kết quả tốt
+
+- **Nói rõ chỗ cần sửa.** "Slide 12", "bảng ở sheet Doanh thu", hoặc bôi đen rồi nói "đoạn này".
+- **Nói rõ điều cần giữ.** Ví dụ: "giữ nguyên số liệu và màu, chỉ đổi bố cục".
+- **Chia nhỏ việc lớn.** Với deck dài, làm từng nhóm slide thay vì cả file một lần.
+- **Sửa tiếp trong cùng cuộc chat.** Claude nhớ những gì vừa làm, nên chỉ cần nhắn "chữ to hơn chút".
+- **Mở chat mới khi đổi việc** để Claude không lẫn với việc cũ.
+- **Chọn model theo việc.** Haiku cho việc nhanh, Opus cho việc khó như thiết kế slide.
+
+## 8. An toàn và quyền riêng tư
+
+- **Lưu một bản sao trước khi sửa lớn.** Không phải thay đổi nào cũng hoàn tác được bằng `⌘ + Z`.
+- **Phần Claude đọc sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
+- **Lịch sử chat nằm trên máy bạn**, trong `~/.claude/projects`, và có thể chứa nội dung tài liệu.
+- **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Nó không chạy được lệnh, không đọc được file khác và không dùng được connector.
+- **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy bật **Approve steps**.
+
+## 9. Xử lý lỗi
+
+<img src="docs/images/server-down.png" width="360" alt="Lỗi Cannot reach the server">
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `Cannot reach the server` | Server chưa chạy. Chạy `npm start` rồi gửi lại |
+| `The server restarted` | Đóng khung chat rồi mở lại |
+| `Port 52391 is in use` | Server đã chạy ở một cửa sổ Terminal khác. Dùng cửa sổ đó hoặc tắt nó đi |
+| `No certificate yet` | Chạy `npm run setup` |
+| Khung chat trắng hoặc báo không an toàn | Kiểm tra server đang chạy, chạy lại `npm run setup`, rồi thoát hẳn Office và mở lại |
+| Không thấy **Claude-office** trong menu | Trên máy: thoát hẳn app bằng `⌘ + Q` rồi mở lại. Trên web: upload lại `manifest.xml` |
+| Trên web vẫn hiện tên hoặc icon cũ | Upload lại `manifest.xml` rồi tải lại trang |
+| Lỗi đăng nhập hoặc hết hạn mức | Chạy `claude` trong Terminal để đăng nhập lại hoặc xem thông báo |
+| Claude nói phiên bản Office không hỗ trợ | Cập nhật Office, hoặc mở file bằng Office trên web |
+| Một bước chạy quá lâu | Bấm nút dừng, rồi yêu cầu phần nhỏ hơn |
+
+Vẫn chưa được? Mở một [issue](https://github.com/trongvanphan/claude-addin-office/issues), kèm nội dung trong cửa sổ `npm start` và phiên bản Office. Hãy xoá thông tin riêng tư trước khi gửi.
+
+## 10. Câu hỏi thường gặp
+
+**Có tốn thêm tiền không?** Claude-office miễn phí, nhưng dùng hạn mức gói Claude của bạn. Cách tính có thể thay đổi, hãy xem trang gói cước của Anthropic.
+
+**Có cần API key không?** Không, nếu bạn dùng một mình bằng tài khoản Claude của mình.
+
+**Tôi cài một server cho cả nhóm dùng chung được không?** Không. Anthropic không cho phép đưa đăng nhập hoặc hạn mức thuê bao của mình cho người khác dùng. Mỗi người tự cài, hoặc nhóm phải chuyển sang API key.
+
+**Đây có phải add-in chính thức không?** Không. Đây là dự án cá nhân, không liên kết với Anthropic hay Microsoft. Anthropic có bản chính thức là [Claude for Microsoft 365](https://claude.com/claude-for-excel); nếu công ty bạn cho cài thì nên dùng bản đó.
+
+**Claude có đọc được email, Teams hay SharePoint không?** Không, chỉ tài liệu đang mở.
+
+**Tôi đóng khung chat thì có mất cuộc chat không?** Có, lần mở sau là cuộc chat mới. Những gì đã sửa trong tài liệu vẫn còn.
+
+## 11. Cập nhật và gỡ cài đặt
+
+**Cập nhật:** dừng server, rồi trong thư mục `claude-addin-office` chạy:
+
+```sh
+git pull
+npm install
+npm run setup
+npm start
+```
+
+Sau đó mở lại khung chat. Nếu dùng Office trên web và bản mới đổi tên hoặc icon, hãy upload lại `manifest.xml`.
+
+**Gỡ cài đặt:**
+
+1. Dừng server bằng `Ctrl + C`.
+2. Xoá add-in khỏi Office trên máy:
+   ```sh
+   rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml
+   ```
+3. Mở **Keychain Access**, tìm `localhost` và xoá chứng chỉ có tổ chức là `claude-addin-office`.
+4. Xoá thư mục `claude-addin-office`.
+
+## 12. Giải thích từ ngữ
+
+| Từ | Nghĩa |
+|---|---|
+| **Add-in** | Phần mở rộng chạy bên trong Office |
+| **Chứng chỉ** | File chứng minh khung chat đúng là từ máy bạn. Office từ chối trang không có chứng chỉ tin cậy |
+| **Claude Code** | Công cụ dòng lệnh của Anthropic. Claude-office dùng lại phần đăng nhập của nó |
+| **Hạn mức** | Lượng sử dụng mà gói Claude cho phép trong một khoảng thời gian |
+| **localhost** | Địa chỉ trỏ về chính máy bạn, người khác trên mạng không vào được |
+| **Manifest** | File `manifest.xml`, cho Office biết tên, icon và địa chỉ của add-in |
+| **Model** | Phiên bản "bộ não" của Claude, như Opus, Sonnet, Haiku |
+| **Office.js** | Bộ lệnh của Microsoft để add-in đọc và sửa tài liệu |
+| **Server** | Chương trình chạy nền trên máy bạn, nối khung chat với Claude |
+| **Terminal** | App trên Mac để gõ lệnh |
+
+Ảnh khung chat được chụp với tài liệu mẫu, nên câu trả lời của bạn có thể khác.

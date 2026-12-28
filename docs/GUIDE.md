@@ -1,0 +1,252 @@
+# Claude-office user guide
+
+[Tiếng Việt](../HDSD_VN.md)
+
+**Claude-office** is a chat pane inside Word, Excel and PowerPoint. Say what you want, and Claude reads the open document and edits it in place, with no copying back and forth.
+
+It suits you if you use a Mac, have a paid Claude plan and want an AI assistant in Office. To install it, you only need to open Terminal and paste a few commands.
+
+**Contents**
+
+1. [How it works](#1-how-it-works)
+2. [What you need](#2-what-you-need)
+3. [Install](#3-install)
+4. [Open the pane](#4-open-the-pane)
+5. [The pane at a glance](#5-the-pane-at-a-glance)
+6. [Using it](#6-using-it)
+7. [Tips for good results](#7-tips-for-good-results)
+8. [Safety and privacy](#8-safety-and-privacy)
+9. [Troubleshooting](#9-troubleshooting)
+10. [Questions](#10-questions)
+11. [Update and uninstall](#11-update-and-uninstall)
+
+## 1. How it works
+
+```
+┌─────────────── Your computer ──────────────┐
+│                                            │
+│  Word / Excel / PowerPoint                 │
+│  ┌──────────────┐      ┌────────────────┐  │      ┌───────────┐
+│  │  Chat pane   │ ◀──▶ │ Small server   │ ◀┼────▶ │  Claude   │
+│  │ reads, edits │      │ (npm start)    │  │      │(Anthropic)│
+│  └──────────────┘      └────────────────┘  │      └───────────┘
+└────────────────────────────────────────────┘
+```
+
+1. You type a request in the pane.
+2. The server on your computer passes it to Claude, using your own Claude account.
+3. Claude sends back **steps**, such as "read the table" and then "add a total row". The pane runs each one in the document.
+4. Claude reads the result back and tells you what changed.
+
+So the pane works only while the server is running.
+
+## 2. What you need
+
+| Need | Check | If you do not have it |
+|---|---|---|
+| A Mac | | The setup script does not support Windows or Linux yet |
+| Word, Excel or PowerPoint | | Desktop or web both work; newer versions can do more |
+| Node.js 22 or later | `node --version` | Download from [nodejs.org](https://nodejs.org) |
+| Git | `git --version` | macOS offers to install it when you run this |
+| Claude Code | `claude --version` | `curl -fsSL https://claude.ai/install.sh \| bash` |
+| A paid Claude plan | | Pro, Max, Team or Enterprise; the free plan does not work |
+
+After installing Claude Code, run `claude` once and sign in through the browser. Then check:
+
+```sh
+claude auth status
+```
+
+You are ready when it shows `"loggedIn": true`.
+
+> Each person installs this on their own computer and signs in with their own Claude account. Do not share one account or one server.
+>
+> On a work computer, or with work documents, ask IT first whether you may install your own add-in and use Claude with those documents.
+
+## 3. Install
+
+You do this once. Open **Terminal** (press `⌘ + Space` and type `Terminal`), then run:
+
+```sh
+git clone https://github.com/trongvanphan/claude-addin-office.git
+cd claude-addin-office
+npm install
+npm run setup
+```
+
+The last command asks for your Mac password, so that your computer trusts the pane's certificate. A good result looks like this (the first line appears only the first time):
+
+```
+Created a certificate in certs/
+macOS will ask for your password to trust the certificate...
+Certificate is trusted.
+Word: add-in installed
+Excel: add-in installed
+Powerpoint: add-in installed
+
+Done. Now run "npm start", then quit and reopen Office.
+```
+
+`not found, skipped` means that app is not installed or has never been opened. Open it once and run `npm run setup` again. If you only use Office on the web, ignore this message.
+
+## 4. Open the pane
+
+### Step 1: start the server
+
+Each time you want to use it, open Terminal in the `claude-addin-office` folder and run:
+
+```sh
+npm start
+```
+
+Wait for `Ready on https://localhost:52391`. **Keep this window open** while you use Office. Press `Ctrl + C` to stop it.
+
+### Step 2a: Office on your Mac
+
+1. The first time only, quit the app with `⌘ + Q` and reopen it.
+2. Open a document.
+3. Go to **Home > Add-ins** and choose **Claude-office**.
+
+After that, use the **Claude-office** button on the Home tab.
+
+### Step 2b: Office on the web
+
+1. Open a document in the browser. Go to **Home > Add-ins** and open the add-in management option to reach the **Office Add-ins** window. Menu names vary by version.
+2. Follow the numbers: **(1)** click **Upload My Add-in**, **(2)** click **Browse** and choose `manifest.xml` in the `claude-addin-office` folder, **(3)** click **Upload**.
+
+<img src="images/upload.png" width="600" alt="Upload Add-in window with three numbered steps">
+
+3. If the browser asks to access your local network, allow it. The pane is on your own computer, so it needs this.
+
+If there is no **Upload My Add-in**, your organization may have turned it off. Ask IT.
+
+## 5. The pane at a glance
+
+<img src="images/tour.png" width="360" alt="The pane with parts numbered 1 to 6">
+
+| No. | Part | What it does |
+|---|---|---|
+| 1 | Suggestions | Click one to run a common task. They change with the app |
+| 2 | Message box | Type a request. `Enter` sends, `Shift + Enter` adds a line |
+| 3 | **+** | Starts a new chat. Claude forgets the old one |
+| 4 | Model | Opus, Sonnet or Haiku. **Default** uses your account's default |
+| 5 | **Approve steps** | When on, every step waits for your approval |
+| 6 | Send / Stop | While Claude works, this becomes a square that stops it |
+
+You can write in any language. Claude replies in the same one.
+
+## 6. Using it
+
+### Send a request and follow along
+
+<img src="images/running.png" width="360" alt="Claude working, with a list of steps and the time">
+
+Click a step to see its code. **✓** means done. **✗** means the step failed or was skipped; Claude usually tries another way, so you do not have to do anything.
+
+Each step has up to 180 seconds. After that it is stopped, and Claude tries again with a smaller one.
+
+### Approve each step
+
+Turn on **Approve steps** for important files or files from other people.
+
+<img src="images/approve.png" width="360" alt="A step waiting for approval with Allow and Skip buttons">
+
+- **Allow** runs the step.
+- **Skip** leaves it out. Claude then asks what you want instead.
+
+Steps that only read also need approval, because Claude has to read before it can edit correctly.
+
+### Check the result
+
+<img src="images/result.png" width="360" alt="Claude reports a total row added with a SUM formula">
+
+Claude says what it changed and where. Look at the document yourself before you save or send it.
+
+### Requests to try
+
+| App | Request |
+|---|---|
+| Excel | `Add a total row to this table with SUM formulas` |
+| Excel | `Add a column with each month's share of the total` |
+| Excel | `Find unusual numbers in column D and explain them` |
+| Word | `Summarize this document in 5 points` |
+| Word | `Make the selected text shorter and more formal` |
+| Word | `Turn the three selected paragraphs into a comparison table` |
+| PowerPoint | `Make slide 5 more visual, in the style of slide 4` |
+| PowerPoint | `Add a final slide that summarizes slides 1 to 20` |
+| PowerPoint | `Add a slide with a column chart: Jan=100, Feb=250, Mar=175` |
+
+## 7. Tips for good results
+
+- **Say where.** "Slide 12", "the table on the Revenue sheet", or select something and say "this".
+- **Say what to keep.** For example: "keep the numbers and colours, change only the layout".
+- **Split large jobs.** In a long deck, work on a few slides at a time.
+- **Follow up in the same chat.** Claude remembers what it just did, so "make the text a bit larger" is enough.
+- **Start a new chat for a new task,** so the old one does not get in the way.
+- **Match the model to the job.** Haiku for quick tasks, Opus for hard ones such as slide design.
+
+## 8. Safety and privacy
+
+- **Save a copy before large edits.** Not every change can be undone with `⌘ + Z`.
+- **What Claude reads is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
+- **Chat history stays on your computer,** in `~/.claude/projects`, and can include document content.
+- **Claude in the pane works only on the open document.** It cannot run commands, read other files or use connectors.
+- **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Turn on **Approve steps**.
+
+## 9. Troubleshooting
+
+<img src="images/server-down.png" width="360" alt="Cannot reach the server error">
+
+| What you see | What to do |
+|---|---|
+| `Cannot reach the server` | The server is not running. Run `npm start` and send again |
+| `The server restarted` | Close the pane and open it again |
+| `Port 52391 is in use` | The server already runs in another Terminal window. Use that one or stop it |
+| `No certificate yet` | Run `npm run setup` |
+| Blank pane or a security warning | Check that the server is running, run `npm run setup` again, then quit and reopen Office |
+| No **Claude-office** in the menu | On a Mac, quit the app with `⌘ + Q` and reopen it. On the web, upload `manifest.xml` again |
+| Old name or icon on the web | Upload `manifest.xml` again and reload the page |
+| Sign-in or usage limit error | Run `claude` in Terminal to sign in again or read the message |
+| Claude says your Office version lacks something | Update Office, or open the file in Office on the web |
+| A step takes too long | Press Stop, then ask for a smaller part |
+
+Still stuck? Open an [issue](https://github.com/trongvanphan/claude-addin-office/issues) with the text from the `npm start` window and your Office version. Remove private information first.
+
+## 10. Questions
+
+**Does it cost extra?** Claude-office is free, but it uses the limits of your Claude plan. How usage counts can change, so check Anthropic's plan page.
+
+**Do I need an API key?** Not if you use it alone with your own Claude account.
+
+**Can I run one server for my whole team?** No. Anthropic does not allow offering your sign-in or plan limits to other people. Each person installs their own copy, or the team switches to an API key.
+
+**Is this an official add-in?** No. It is a personal project, not affiliated with Anthropic or Microsoft. Anthropic offers [Claude for Microsoft 365](https://claude.com/claude-for-excel); if your organization allows it, use that instead.
+
+**Can it read my email, Teams or SharePoint?** No, only the open document.
+
+**Do I lose the chat when I close the pane?** Yes, the next time starts a new chat. Edits already made to the document stay.
+
+## 11. Update and uninstall
+
+**Update:** stop the server, then in the `claude-addin-office` folder run:
+
+```sh
+git pull
+npm install
+npm run setup
+npm start
+```
+
+Then reopen the pane. On the web, upload `manifest.xml` again if the name or icon changed.
+
+**Uninstall:**
+
+1. Stop the server with `Ctrl + C`.
+2. Remove the add-in from Office on your Mac:
+   ```sh
+   rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml
+   ```
+3. Open **Keychain Access**, search for `localhost` and delete the certificate whose organization is `claude-addin-office`.
+4. Delete the `claude-addin-office` folder.
+
+The pane was captured with a sample document, so your answers will differ.

@@ -1,55 +1,40 @@
 # Claude-office
 
-[Tiếng Việt](README.vi.md)
-
 A chat pane in Word, Excel and PowerPoint that lets Claude read and edit the open document. It runs on your computer and uses the Claude account signed in to Claude Code.
 
-> For personal use only. Anthropic does not allow offering Claude sign-in or subscription limits to other people through your own app. To share this with a team, switch to an API key.
+**[User guide](docs/GUIDE.md)** · **[Hướng dẫn tiếng Việt](HDSD_VN.md)**
 
-A personal project, not affiliated with Anthropic or Microsoft.
+<img src="docs/images/tour.png" width="300" alt="The pane in PowerPoint"> <img src="docs/images/result.png" width="300" alt="Claude adds a total row in Excel">
 
-## Setup (macOS, once)
+## Quick start (macOS)
 
-You need Node 22 or later, and Claude Code signed in (`claude auth status`).
+You need Node 22 or later, and Claude Code signed in to a paid plan.
 
 ```sh
+git clone https://github.com/trongvanphan/claude-addin-office.git
+cd claude-addin-office
 npm install
-npm run setup   # macOS asks for your password to trust the localhost certificate
+npm run setup   # once; macOS asks for your password to trust the localhost certificate
+npm start       # keep this window open while you use Office
 ```
 
-## Daily use
+Quit and reopen Word, Excel or PowerPoint, then choose **Home > Add-ins > Claude-office**. For Office on the web, upload `manifest.xml`; the [guide](docs/GUIDE.md#step-2b-office-on-the-web) shows how.
 
-1. Run `npm start` and keep that window open.
-2. Open Word, Excel or PowerPoint. The first time, quit the app fully and reopen it.
-3. Go to **Home > Add-ins** and choose **Claude-office**. After that, a **Claude-office** button appears on the Home tab.
+## Before you use it
 
-**Office on the web:** choose `manifest.xml` in the *Upload My Add-in* dialog. The browser may ask to access your local network. Allow it, because the pane is served from `localhost`.
+- Each person runs their own copy with their own Claude account. Anthropic does not allow offering Claude sign-in or subscription limits to other people through your app; for that, switch to an API key.
+- Whatever Claude reads in the document is sent to Anthropic under your account.
+- Claude edits by running JavaScript (Office.js) in the pane. Turn on **Approve steps** to review each step first.
 
-## Good to know
-
-- Each step has 180 seconds. A step that runs longer is stopped, and Claude tries again with a smaller one.
-- Office on the web keeps its own copy of `manifest.xml`. After the name or icon changes, upload the file again.
-- Claude edits the document by running JavaScript (Office.js) in the pane. Turn on **Approve steps** to review each step first, especially with files from other people.
-- Save a copy before large edits. Not every change can be undone.
-- Whatever Claude reads is sent to Anthropic under your account. Chat history is kept in `~/.claude/projects`.
-- Inside the add-in, Claude cannot run commands, read files on your computer or use connectors.
-- Older PowerPoint versions lack some APIs. For example, Claude can only look at a picture of a slide with PowerPointApi 1.8.
-
-## Uninstall
-
-```sh
-rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml
-```
-
-Then open Keychain Access and delete the `localhost` certificate whose organization is `claude-addin-office`.
+This is a personal project, not affiliated with Anthropic or Microsoft.
 
 ## Layout
 
 - `src/server.js`: HTTPS server that listens on `127.0.0.1` only.
 - `src/agent.js`: the prompt, the `run_office_js` tool and the Agent SDK call.
-- `public/`: the chat pane.
+- `public/`: the chat pane. `runner.js` runs each step with a time limit.
 - `scripts/setup.js`: creates the certificate and installs the manifest.
-- `npm test`: server tests.
+- `npm test`: tests.
 
 ## License
 
