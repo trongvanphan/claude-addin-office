@@ -21,9 +21,9 @@ export async function openPane({ run, host = 'PowerPoint', files = [], version =
   const server = createServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
-  server.on('request', makeHandler({ port, run }));
-
   const profile = mkdtempSync(join(tmpdir(), 'pane-'));
+  server.on('request', makeHandler({ port, run, chats: join(profile, 'chats') }));
+
   const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-gpu', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const gone = new Promise((r) => chrome.once('exit', r));
   const debugPort = await new Promise((resolve, reject) => {
@@ -65,7 +65,7 @@ export async function openPane({ run, host = 'PowerPoint', files = [], version =
   const until = async (expression, ms = 15000) => {
     for (const end = Date.now() + ms; ;) {
       if (await ev(expression)) return;
-      if (Date.now() > end) throw new Error(`Still not true after ${ms} ms: ${expression}\n${await ev('document.body.innerText')}`);
+      if (Date.now() > end) throw new Error(`Still not true after ${ms} ms: ${expression}\n${problems.join('\n')}\n${await ev('document.body.innerText')}`);
       await new Promise((r) => setTimeout(r, 30));
     }
   };

@@ -122,7 +122,7 @@ Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắ
 |---|---|---|
 | 1 | Gợi ý | Bấm để chạy ngay một việc thường gặp. Gợi ý thay đổi theo app |
 | 2 | Ô nhập | Gõ yêu cầu. `Enter` để gửi, `Shift + Enter` để xuống dòng |
-| 3 | Dấu **+** | Bắt đầu chat mới. Claude sẽ quên cuộc chat cũ |
+| 3 | Dấu **+** | Bắt đầu chat mới và xoá cuộc chat cũ khỏi khung chat. Claude sẽ quên nó |
 | 4 | Kẹp giấy | [Đính kèm file và hình](#đính-kèm-file-và-hình) |
 | 5 | Model | Chọn Opus, Sonnet hoặc Haiku. **Default** dùng model mặc định của tài khoản |
 | 6 | Khi nào hỏi | Claude có phải chờ bạn duyệt không, xem [Duyệt các bước](#duyệt-các-bước) |
@@ -253,7 +253,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 
 - **Lưu một bản sao trước khi sửa lớn.** Phần [hoàn tác](#hoàn-tác) không khôi phục được mọi thứ.
 - **Phần Claude đọc và mọi file bạn đính kèm sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
-- **Lịch sử chat nằm trên máy bạn**, trong `~/.claude/projects`, và có thể chứa nội dung tài liệu.
+- **Lịch sử chat nằm trên máy bạn** và có thể chứa nội dung tài liệu. Các cuộc chat hiện trong khung, của 200 file gần nhất, nằm trong thư mục `workspace/chats` của Claude-office. Bấm **+** để xoá cuộc chat của file đang mở. Claude Code giữ một bản riêng trong `~/.claude/projects`.
 - **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Ngoài file bạn đính kèm, nó không đọc được file khác. Nó cũng không chạy được lệnh và không dùng được connector.
 - **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy chọn **Ask before every step**.
 
@@ -288,7 +288,7 @@ Vẫn chưa được? Mở một [issue](https://github.com/trongvanphan/claude-
 
 **Claude có đọc được email, Teams hay SharePoint không?** Không, chỉ tài liệu đang mở.
 
-**Tôi đóng khung chat thì có mất cuộc chat không?** Có, lần mở sau là cuộc chat mới. Những gì đã sửa trong tài liệu vẫn còn.
+**Tôi đóng khung chat thì có mất cuộc chat không?** Không. Mỗi file có cuộc chat riêng: mở lại khung chat trong đúng file đó là làm tiếp được. Có ba thứ không trở lại: nút **Restore slides**, hình đính kèm mà Claude định chèn vào tài liệu, và cuộc chat của file chưa từng lưu. Nếu bạn đổi tên hoặc chuyển chỗ file thì nó được coi là file mới.
 
 ## 11. Cập nhật và gỡ cài đặt
 

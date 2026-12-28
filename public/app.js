@@ -5,7 +5,7 @@ const log = $('log');
 let host, apis = '', sessionId, controller;
 let queue = Promise.resolve(); // Claude may ask for several steps at once; they run one at a time
 let restoreRow = null; // only the last request that changed slides can be restored
-let news = ''; // something Claude has to know with the next message
+let news = ''; // something Claude has to know with the next message, not shown to the user
 let attached = []; // files waiting to go with the next message
 let pictures = []; // pictures sent in this chat, for Claude's code to place
 
@@ -142,16 +142,29 @@ function offerRestore(undo) {
   keepScroll(() => log.append(row));
 }
 
-async function handleTool(e, signal, list, { undo, tracker }) {
-  if (signal.aborted) return;
+function addStep(list, summary, code) {
   const item = make('li', 'step');
   const step = make('details');
   const head = make('summary');
-  const pre = make('pre', '', e.code);
-  head.append(make('span', 'spin'), make('span', '', e.summary));
+  const pre = make('pre', '', code);
+  head.append(make('span', 'spin'), make('span', '', summary));
   step.append(head, pre);
   item.append(step);
   keepScroll(() => list.append(item));
+  return {
+    step,
+    finish(ok, error) {
+      step.open = false;
+      item.classList.add(ok ? 'ok' : 'fail');
+      head.firstChild.replaceWith(icon(ok ? 'ok' : 'fail'));
+      if (error) pre.textContent += `\n\n// ${error}`;
+    },
+  };
+}
+
+async function handleTool(e, signal, list, { undo, tracker }) {
+  if (signal.aborted) return;
+  const { step, finish } = addStep(list, e.summary, e.code);
 
   let result;
   const mode = $('approve').value;
@@ -174,10 +187,7 @@ async function handleTool(e, signal, list, { undo, tracker }) {
     }
     if (changes) await undo.after(); // also when the step failed or was stopped halfway
   }
-  step.open = false;
-  item.classList.add(result?.ok ? 'ok' : 'fail');
-  head.firstChild.replaceWith(icon(result?.ok ? 'ok' : 'fail'));
-  if (result && !result.ok) pre.textContent += `\n\n// ${result.error}`;
+  finish(result?.ok, result?.error);
   if (!signal.aborted) await post('/api/tool-result', { id: e.id, ...result }, signal);
 }
 
@@ -238,16 +248,53 @@ async function attach(list) {
   input.focus();
 }
 
+// ---------- The chat ----------
+function showUser(text, chips) {
+  const bubble = add('user', text);
+  if (!chips.length) return;
+  const row = make('div', 'files');
+  row.append(...chips);
+  bubble.prepend(row);
+}
+
+const showText = (el, md) => { el.innerHTML = DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form'] }); };
+
+// The address of the open file, which names its saved chat. Empty for a file that was never saved.
+const fileUrl = () => new Promise((resolve) => {
+  const doc = Office.context.document;
+  if (doc.url || !doc.getFilePropertiesAsync) return resolve(doc.url || '');
+  setTimeout(resolve, 2000, ''); // never wait long for something this small
+  doc.getFilePropertiesAsync((r) => resolve(r.value?.url || ''));
+});
+
+// Goes on with the chat that this file had when the pane was closed.
+async function openSavedChat() {
+  const file = await fileUrl();
+  if (!file) return;
+  const res = await post('/api/saved-chat', { file });
+  const chat = res.ok ? await res.json() : null;
+  if (!chat) return;
+  $('welcome').hidden = true;
+  for (const e of chat.entries) {
+    if (e.kind === 'user') showUser(e.text, e.files.map((name) => fileChip({ name })));
+    else if (e.kind === 'bot') showText(add('bot'), e.text);
+    else if (e.kind === 'steps') {
+      const group = addGroup();
+      for (const s of e.items) addStep(group.list, s.summary, s.code).finish(s.ok);
+      group.finish();
+    } else add(e.kind, e.text);
+  }
+  add('note', 'Earlier chat in this file. Press + to start a new one.');
+  log.scrollTop = log.scrollHeight;
+  sessionId = chat.sessionId;
+  news = '[Note from the pane, not from the user: the user closed and reopened this pane since the last message. The document may have changed, so read what you need again. Pictures from before are no longer in `attachments`.]';
+}
+
 async function send(text) {
   $('welcome').hidden = true;
   const mine = attached;
   setAttached([]);
-  const bubble = add('user', text);
-  if (mine.length) {
-    const row = make('div', 'files');
-    row.append(...mine.map((a) => fileChip(a)));
-    bubble.prepend(row);
-  }
+  showUser(text, mine.map((a) => fileChip(a)));
   log.scrollTop = log.scrollHeight;
   controller = new AbortController();
   const { signal } = controller;
@@ -266,7 +313,7 @@ async function send(text) {
   const endGroup = () => { group?.finish(); group = null; };
 
   try {
-    const res = await post('/api/chat', { text: news ? `${text}\n\n${news}` : text, attachments: mine, track, host, apis, sessionId, model: $('model').value }, signal);
+    const res = await post('/api/chat', { text, news, file: await fileUrl(), attachments: mine, track, host, apis, sessionId, model: $('model').value }, signal);
     if (res.status === 403) throw new Error('The server restarted. Close this pane and open it again.');
     if (!res.ok) throw new Error(await res.text());
     accepted = true;
@@ -282,7 +329,7 @@ async function send(text) {
         md += e.text;
         keepScroll(() => {
           if (!bot) { endGroup(); bot = add('bot'); }
-          bot.innerHTML = DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form'] });
+          showText(bot, md);
           log.append(working);
         });
       } else if (e.type === 'tool') {
@@ -355,7 +402,7 @@ addEventListener('drop', (ev) => {
   attach([...ev.dataTransfer.files]);
 });
 
-$('new').addEventListener('click', () => {
+$('new').addEventListener('click', async () => {
   sessionId = undefined;
   restoreRow = null;
   news = '';
@@ -364,6 +411,7 @@ $('new').addEventListener('click', () => {
   log.replaceChildren($('welcome'));
   $('welcome').hidden = false;
   input.focus();
+  await post('/api/forget', { file: await fileUrl() }).catch(() => {}); // the next message replaces it anyway
 });
 
 // Before there were three choices, "ask" was on or off.
@@ -394,6 +442,7 @@ Office.onReady(async (info) => {
     apis = supportedApis();
     $('track-option').hidden = host !== 'Word' || !Office.context.requirements.isSetSupported('WordApi', '1.4');
     if (host === 'PowerPoint') await Promise.all(['/vendor/pptxgen.js', '/diagram.js'].map(loadScript));
+    await openSavedChat().catch(() => {}); // a new chat works without it
     $('send').disabled = false;
     input.focus();
   } catch (e) { add('error', e.message); }

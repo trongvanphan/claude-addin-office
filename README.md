@@ -31,6 +31,7 @@ This is a personal project, not affiliated with Anthropic or Microsoft.
 ## Layout
 
 - `src/server.js`: HTTPS server that listens on `127.0.0.1` only.
+- `src/history.js`: keeps the chat of each file on this computer.
 - `src/agent.js`: the prompt, the `run_office_js` tool and the Agent SDK call.
 - `public/`: the chat pane. `runner.js` runs each step with a time limit, `files.js` reads attached files, `slides.js` reads slides and takes pictures of the changed ones, `tracking.js` turns on Track Changes in Word, `risk.js` decides which steps to ask about, `diagram.js` lays out diagrams and writes them as slide XML.
 - `scripts/setup.js`: creates the certificate and installs the manifest.

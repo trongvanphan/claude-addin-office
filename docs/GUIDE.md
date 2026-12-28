@@ -121,7 +121,7 @@ If there is no **Upload My Add-in**, your organization may have turned it off. A
 |---|---|---|
 | 1 | Suggestions | Click one to run a common task. They change with the app |
 | 2 | Message box | Type a request. `Enter` sends, `Shift + Enter` adds a line |
-| 3 | **+** | Starts a new chat. Claude forgets the old one |
+| 3 | **+** | Starts a new chat and removes the old one from the pane. Claude forgets it |
 | 4 | Paperclip | [Attaches files and pictures](#attach-files-and-pictures) |
 | 5 | Model | Opus, Sonnet or Haiku. **Default** uses your account's default |
 | 6 | When to ask | Whether Claude waits for your approval, see [Approve steps](#approve-steps) |
@@ -252,7 +252,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 
 - **Save a copy before large edits.** [Undo](#undo-a-change) does not bring back everything.
 - **What Claude reads, and every file you attach, is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
-- **Chat history stays on your computer,** in `~/.claude/projects`, and can include document content.
+- **Chat history stays on your computer** and can include document content. The chats shown in the pane, for the last 200 files, are in the `workspace/chats` folder of Claude-office. Press **+** to delete the one of the open file. Claude Code keeps its own copy in `~/.claude/projects`.
 - **Claude in the pane works only on the open document.** Apart from the files you attach, it cannot read other files. It cannot run commands or use connectors.
 - **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Choose **Ask before every step**.
 
@@ -287,7 +287,7 @@ Still stuck? Open an [issue](https://github.com/trongvanphan/claude-addin-office
 
 **Can it read my email, Teams or SharePoint?** No, only the open document.
 
-**Do I lose the chat when I close the pane?** Yes, the next time starts a new chat. Edits already made to the document stay.
+**Do I lose the chat when I close the pane?** No. Each file keeps its own chat: open the pane in the same file and go on where you stopped. Three things do not come back: the **Restore slides** button, attached pictures that Claude wanted to place, and the chat of a file that was never saved. If you rename or move the file, it counts as a new file.
 
 ## 11. Update and uninstall
 
