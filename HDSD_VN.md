@@ -156,7 +156,9 @@ Ngay cả bước chỉ đọc cũng cần duyệt, vì Claude phải đọc th�
 
 ![Claude báo đã thêm dòng tổng bằng công thức SUM](docs/images/result.png)
 
-Claude nói rõ đã sửa gì và ở đâu. Hãy nhìn lại tài liệu trước khi lưu hoặc gửi đi.
+Claude nói rõ đã sửa gì và ở đâu. Trong PowerPoint, Claude còn nhận ảnh chụp từng slide vừa sửa, tối đa 4 ảnh mỗi bước, kèm danh sách hình đè lên nhau hoặc lọt ra ngoài slide. Nhờ đó nó tự sửa lỗi của mình trước khi trả lời. Tính năng này cần PowerPoint bản mới hoặc PowerPoint trên web.
+
+Bạn vẫn nên nhìn lại tài liệu trước khi lưu hoặc gửi đi.
 
 ### Vẽ sơ đồ trong PowerPoint
 

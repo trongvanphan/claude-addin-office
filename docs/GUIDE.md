@@ -155,7 +155,9 @@ Steps that only read also need approval, because Claude has to read before it ca
 
 ![Claude reports a total row added with a SUM formula](images/result.png)
 
-Claude says what it changed and where. Look at the document yourself before you save or send it.
+Claude says what it changed and where. In PowerPoint it also gets a picture of every slide it changed, up to 4 per step, with a list of shapes that overlap or leave the slide. It uses these to fix its own mistakes before it answers. This needs a recent PowerPoint or PowerPoint on the web.
+
+Look at the document yourself before you save or send it.
 
 ### Draw diagrams in PowerPoint
 

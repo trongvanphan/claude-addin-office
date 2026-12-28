@@ -125,7 +125,7 @@ async function handleTool(e, signal, list) {
   if ($('ask').checked && !(await askUser(step, signal))) {
     result = { ok: false, error: 'The user declined this step. Ask what they want instead.' };
   } else if (!signal.aborted) {
-    result = await runner.runCode(e.code, { hostName: host, signal });
+    result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits });
   }
   step.open = false;
   item.classList.add(result?.ok ? 'ok' : 'fail');

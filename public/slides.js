@@ -1,0 +1,137 @@
+// Reads slides, and looks at them again after a change. PowerPoint only.
+(() => {
+  const supports = (version) => Office.context.requirements.isSetSupported('PowerPointApi', version);
+
+  const HAS_TEXT = new Set(['GeometricShape', 'TextBox', 'Placeholder']);
+
+  // Reads many slides in a few round trips. One bad shape fails a whole batch, so a failed
+  // batch is retried slide by slide, then shape by shape.
+  async function read(api, from = 1, to = from + 19) {
+    return api.run(async (context) => {
+      const { slides } = context.presentation;
+      slides.load('items/id');
+      await context.sync();
+      const picked = slides.items.slice(from - 1, to);
+      const FIELDS = 'items/id,items/name,items/type,items/left,items/top,items/width,items/height';
+      for (const s of picked) s.shapes.load(FIELDS);
+      await context.sync();
+
+      const out = picked.map((s, i) => ({
+        slide: from + i,
+        id: s.id,
+        shapes: s.shapes.items.map((h) => ({ id: h.id, name: h.name, type: h.type, box: [h.left, h.top, h.width, h.height].map(Math.round) })),
+      }));
+
+      const fill = async (jobs, split) => {
+        try {
+          for (const j of jobs) j.load();
+          await context.sync();
+          for (const j of jobs) j.save();
+        } catch (e) {
+          if (e.message === 'Step was stopped') throw e;
+          if (jobs.length > 1) for (const part of split(jobs)) await fill(part, (p) => p.map((j) => [j]));
+          else if (jobs[0]) jobs[0].note.unreadable = true;
+        }
+      };
+      const bySlide = (jobs) => [...new Set(jobs.map((j) => j.slide))].map((n) => jobs.filter((j) => j.slide === n));
+
+      const textJob = (slide, shape, note) => {
+        let range;
+        return { slide, note, load() { range = shape.textFrame.textRange; range.load('text'); }, save() { if (range.text) note.text = range.text; } };
+      };
+      const first = [], second = [];
+      picked.forEach((s, i) => s.shapes.items.forEach((shape, k) => {
+        const note = out[i].shapes[k];
+        let part;
+        if (HAS_TEXT.has(shape.type)) first.push(textJob(i, shape, note));
+        else if (shape.type === 'Table') first.push({ slide: i, note, load() { part = shape.getTable(); part.load('values'); }, save() { note.table = part.values; } });
+        else if (shape.type === 'Group') {
+          first.push({
+            slide: i, note,
+            load() { part = shape.group.shapes; part.load('items/id,items/name,items/type'); },
+            save() {
+              note.items = part.items.map((h) => ({ id: h.id, name: h.name, type: h.type }));
+              part.items.forEach((h, n) => { if (HAS_TEXT.has(h.type)) second.push(textJob(i, h, note.items[n])); });
+            },
+          });
+        }
+      }));
+      await fill(first, bySlide);
+      await fill(second, bySlide);
+      return { totalSlides: slides.items.length, slides: out };
+    });
+  }
+
+  const ids = (api) => api.run(async (context) => {
+    const { slides } = context.presentation;
+    slides.load('items/id');
+    await context.sync();
+    return slides.items.map((s) => s.id);
+  });
+
+  // Finds what is likely wrong from the shape boxes alone. The picture shows the rest.
+  function findProblems(shapes, size) {
+    const problems = [];
+    const label = (s) => `"${s.name}"${s.text ? ` (${s.text.slice(0, 30)})` : ''}`;
+    if (size) {
+      for (const s of shapes) {
+        const [x, y, w, h] = s.box;
+        if (x < -1 || y < -1 || x + w > size.width + 1 || y + h > size.height + 1) problems.push(`${label(s)} goes past the edge of the slide`);
+      }
+    }
+    const texts = shapes.filter((s) => s.text?.trim() && s.type !== 'Line');
+    texts.forEach((a, i) => {
+      for (const b of texts.slice(i + 1)) {
+        const [ax, ay, aw, ah] = a.box, [bx, by, bw, bh] = b.box;
+        const w = Math.min(ax + aw, bx + bw) - Math.max(ax, bx), h = Math.min(ay + ah, by + bh) - Math.max(ay, by);
+        if (w <= 0 || h <= 0) continue;
+        const smaller = Math.min(aw * ah, bw * bh);
+        // Text placed fully inside a card is a normal design, not a mistake.
+        if (w * h > smaller * 0.1 && w * h < smaller * 0.98) problems.push(`${label(a)} overlaps ${label(b)}`);
+      }
+    });
+    return problems.slice(0, 12);
+  }
+
+  const MAX_PICTURES = 4;
+
+  // Pictures and likely problems of the slides that a step changed or added.
+  async function look(api, before, edits, patience = 30000) {
+    if (!supports('1.8')) return { note: 'No pictures: this PowerPoint version cannot take them. Read the slides back to check.' };
+    let timer;
+    const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('it took too long')), patience); });
+    const work = async () => {
+      const now = await ids(api);
+      const changed = now.filter((id) => edits.includes(id) || !before.includes(id));
+      const shown = changed.slice(0, MAX_PICTURES);
+      if (!shown.length) return {};
+      const { pictures, size } = await api.run(async (context) => {
+        const { presentation } = context;
+        const jobs = shown.map((id) => presentation.slides.getItem(id).getImageAsBase64({ width: 960 }));
+        const page = supports('1.10') ? presentation.pageSetup : null;
+        page?.load('slideWidth,slideHeight');
+        await context.sync();
+        return { pictures: jobs.map((j) => j.value), size: page && { width: page.slideWidth, height: page.slideHeight } };
+      });
+      const lines = [];
+      for (const id of shown) {
+        const n = now.indexOf(id) + 1;
+        const [slide] = (await read(api, n, n)).slides;
+        const problems = findProblems(slide.shapes, size);
+        lines.push(`Slide ${n} (id ${id})${problems.length ? `, possible problems:\n- ${problems.join('\n- ')}` : ''}`);
+      }
+      if (changed.length > shown.length) lines.push(`${changed.length - shown.length} more changed slides are not shown. Look at them before you finish.`);
+      return { images: pictures, note: `Pictures of the slides after this step, in this order:\n${lines.join('\n')}` };
+    };
+    // The step itself worked, so a missing picture must not turn it into a failure.
+    try {
+      return await Promise.race([work(), late]);
+    } catch (e) {
+      return { note: `The step ran, but its slides could not be shown: ${e.message}` };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  globalThis.slideTools = { read, ids, look, findProblems };
+})();

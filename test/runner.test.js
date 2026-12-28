@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import '../public/slides.js';
 import '../public/runner.js';
 
 const { runCode } = globalThis.runner;
@@ -73,7 +74,8 @@ test('values, errors, images and enums come back', async () => {
   fakeDeck(1, 1);
   assert.equal((await runCode('return { a: 1, k: PowerPoint.Kind }', opts)).text, '{"a":1,"k":"enum"}');
   assert.equal((await runCode('return 1 +', opts)).ok, false);
-  assert.equal((await runCode('return { image: "data:image/png;base64,QUJD" }', opts)).image, 'QUJD');
+  assert.deepEqual((await runCode('return { image: "data:image/png;base64,QUJD" }', opts)).images, ['QUJD']);
+  assert.deepEqual(await runCode('return { image: "QUJD", size: 2 }', opts), { ok: true, text: '{"size":2}', images: ['QUJD'] });
 });
 
 test('a context that is reused still works in the next step', async () => {

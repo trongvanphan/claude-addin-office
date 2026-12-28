@@ -10,7 +10,7 @@
   globalThis.fakePowerPoint = (JSZip, files, { version = 10 } = {}) => {
     let nextId = 256;
     const newSlide = (base64) => ({ id: `${nextId++}#`, base64 });
-    const deck = { slides: files.map(newSlide), selected: [], syncs: 0, log: [], layouts: [{ id: 'L1', type: 'Title' }, { id: 'L6', type: 'TitleOnly' }] };
+    const deck = { slides: files.map(newSlide), selected: [], syncs: 0, log: [], picture: 'iVBORw0KGgo=', layouts: [{ id: 'L1', type: 'Title' }, { id: 'L6', type: 'TitleOnly' }] };
     const find = (id) => {
       const at = deck.slides.findIndex((s) => s.id === id);
       if (at < 0) throw new Error('SlideNotFound');
@@ -67,13 +67,19 @@
           set text(value) { change(id, me, (p) => p.replace(/<a:p>.*<\/a:p>|<a:p\/>/s, `<a:p><a:r><a:t>${escape(value)}</a:t></a:r></a:p>`)); },
           get text() { return range.loaded.text; },
         });
-        return {
-          id: me, name: text(`<a:t>${name}</a:t>`), left, top, width, height,
+        // Position and size can be set, one <a:off>/<a:ext> number at a time.
+        const box = {};
+        for (const [key, value, pattern] of [['left', left, /(<a:off x=")-?\d+/], ['top', top, /(<a:off x="-?\d+" y=")-?\d+/], ['width', width, /(<a:ext cx=")\d+/], ['height', height, /(<a:ext cx="\d+" cy=")\d+/]]) {
+          Object.defineProperty(box, key, { enumerable: true, get: () => value, set: (v) => { change(id, me, (p) => p.replace(pattern, (_, start) => start + Math.round(v * 12700))); } });
+        }
+        return Object.defineProperties({
+          id: me, name: text(`<a:t>${name}</a:t>`),
           type: holder ? 'Placeholder' : tag === 'cxnSp' ? 'Line' : tag === 'pic' ? 'Image' : 'GeometricShape',
-          textFrame: { textRange: range },
+          load() {},
+          textFrame: { load() {}, textRange: range },
           placeholderFormat: proxy(async () => { if (!holder) throw new Error('InvalidArgument'); return { type: 'Title' }; }),
           delete: () => change(id, me, () => ''),
-        };
+        }, Object.getOwnPropertyDescriptors(box));
       };
       const shapes = (id) => proxy(async () => {
         const xml = await slideXml(deck.slides[find(id)].base64);
@@ -83,7 +89,7 @@
         shapes: shapes(id),
         slideMaster: proxy(async () => ({ id: 'master' }), { layouts: proxy(async () => { if (!deck.layouts) throw new Error('Slide does not have a Layout'); return { items: deck.layouts }; }) }),
         exportAsBase64: () => result(async () => deck.slides[find(id)].base64),
-        getImageAsBase64: () => result(async () => { find(id); return deck.picture || 'iVBORw0KGgo='; }),
+        getImageAsBase64: () => result(async () => { const s = deck.slides[find(id)]; return deck.render ? deck.render(s.base64) : deck.picture; }),
         delete: () => later(async () => { deck.log.push(`delete ${id}`); deck.slides.splice(find(id), 1); }),
         moveTo: (index) => later(async () => { const [s] = deck.slides.splice(find(id), 1); deck.slides.splice(index, 0, s); }),
       });
@@ -96,6 +102,7 @@
             deck.slides.push(newSlide(await edit(deck.slides[0].base64, (xml) => xml.replace(/(<\/p:grpSpPr>).*(<\/p:spTree>)/s, `$1${TITLE}$2`))));
           }),
         }),
+        pageSetup: proxy(async () => ({ slideWidth: 960, slideHeight: 540 })),
         setSelectedSlides: (ids) => later(async () => { ids.forEach(find); deck.selected = ids; }),
         insertSlidesFromBase64: (base64, { targetSlideId } = {}) => later(async () => {
           await slideXml(base64); // a broken file fails here
