@@ -59,6 +59,7 @@ function setButton(running) {
   $('send').title = running ? 'Stop' : 'Send';
   $('send').setAttribute('aria-label', $('send').title);
   $('new').disabled = running;
+  if (restoreRow) restoreRow.querySelector('button').disabled = running; // never while Claude may change slides
   document.body.classList.toggle('running', running);
 }
 
@@ -124,10 +125,13 @@ function offerRestore(undo) {
   b.prepend(icon('undo'));
   const info = make('span', '', undo.lost ? `${undo.lost} changed ${undo.lost === 1 ? 'slide has' : 'slides have'} no saved copy.` : '');
   b.onclick = async () => {
+    if (controller) return;
     b.disabled = $('send').disabled = true;
     info.textContent = 'Restoring…';
     try {
-      await undo.restore();
+      const done = queue.then(() => undo.restore());
+      queue = done.catch(() => {}); // later steps wait for it, also when it fails
+      await done;
       news = '[Note from the pane, not from the user: the user restored the slides to how they were before your last changes. Slide ids are different now, so read the slides again before you edit.]';
       row.replaceChildren('Slides restored.');
       restoreRow = null;
@@ -157,9 +161,19 @@ async function handleTool(e, signal, list, undo) {
     result = { ok: false, error: 'The user declined this step. Ask what they want instead.' };
   } else if (!signal.aborted) {
     const changes = undo && e.edits;
-    if (changes) { restoreRow?.remove(); restoreRow = null; await undo.before(e.edits); }
-    result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures });
-    if (changes) await undo.after(); // also when the step failed or was stopped halfway
+    let noted;
+    const note = () => (noted ??= undo.after().catch(() => {})); // once, and never in the way of the answer
+    try {
+      if (changes) {
+        await undo.before(e.edits, e.code);
+        restoreRow?.remove(); // its copies are from before this change
+        restoreRow = null;
+      }
+      result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures, afterCode: changes && note });
+      if (changes) await note(); // also when the step failed or was stopped halfway
+    } catch (err) {
+      result = { ok: false, error: `Not run: ${err.message}` };
+    }
   }
   step.open = false;
   item.classList.add(result?.ok ? 'ok' : 'fail');
