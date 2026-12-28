@@ -2,6 +2,7 @@
   "name": "claude-addin-office",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Claude task pane for Word, Excel and PowerPoint, for one person on their own machine",
   "scripts": {

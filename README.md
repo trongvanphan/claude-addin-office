@@ -46,3 +46,7 @@ Rồi mở Keychain Access và xoá chứng chỉ `localhost` có tổ chức `c
 - `public/`: khung chat.
 - `scripts/setup.js`: tạo chứng chỉ và cài manifest.
 - `npm test`: kiểm thử server.
+
+## License
+
+[MIT](LICENSE)
