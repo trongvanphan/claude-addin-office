@@ -51,4 +51,4 @@ for (const app of ['Word', 'Excel', 'Powerpoint']) {
   copyFileSync(join(root, 'manifest.xml'), join(docs, 'wef', 'claude-addin-office.xml'));
   console.log(`${app}: add-in installed`);
 }
-console.log('\nDone. Now run "npm start", then quit and reopen Office.');
+console.log('\nDone. Now run "npm run autostart", then quit and reopen Office.');

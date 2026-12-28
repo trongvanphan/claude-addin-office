@@ -123,7 +123,7 @@ export async function runTurn({ text, earlier, sessionId, ...rest }) {
   }
 }
 
-async function ask({ host, apis, text, attachments, track, model, sessionId, abortController, send, callPane, run = query }) {
+async function ask({ host, apis, text, attachments, track, model, sessionId, abortController, send, callPane, run = query, startLimit = 60000 }) {
   const cwd = workspace(); // an empty folder, so no project files or CLAUDE.md leak into the conversation
   mkdirSync(cwd, { recursive: true });
 
@@ -150,17 +150,30 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, abo
     ],
   });
 
+  let problem;
+  const inner = new AbortController();
+  const stop = () => inner.abort();
+  if (abortController.signal.aborted) stop();
+  abortController.signal.addEventListener('abort', stop, { once: true });
+  const late = setTimeout(() => {
+    problem = 'Claude did not start within a minute. Check your internet connection, and whether macOS is showing a question that waits for your answer.';
+    stop();
+  }, startLimit);
+
   const stream = run({
     prompt: attachments?.length ? oneMessage(userContent(text, attachments)) : text,
     options: {
       cwd,
-      abortController,
+      abortController: inner,
       model,
       resume: sessionId,
       systemPrompt: systemPrompt(host, apis, track),
       // Only our own tool: no shell, no files, no user settings, hooks or connectors.
       tools: [],
       settingSources: [],
+      // Without this, Claude Code still looks through the user's skills and agents. If those are links into
+      // Documents, macOS asks for permission and a server started at login waits forever.
+      extraArgs: { 'disable-slash-commands': null },
       strictMcpConfig: true,
       mcpServers: { office },
       allowedTools: ['mcp__office__run_office_js'],
@@ -169,10 +182,10 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, abo
     },
   });
 
-  let problem;
   try {
     for await (const m of stream) {
       if (m.type === 'system' && m.subtype === 'init') {
+        clearTimeout(late);
         send({ type: 'session', sessionId: m.session_id });
       } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
         const e = m.event;
@@ -184,6 +197,9 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, abo
     }
   } catch (e) {
     throw problem ? new Error(problem) : e; // after such a result the SDK throws too, with a longer text
+  } finally {
+    clearTimeout(late);
+    abortController.signal.removeEventListener('abort', stop);
   }
   if (problem) throw new Error(problem);
 }

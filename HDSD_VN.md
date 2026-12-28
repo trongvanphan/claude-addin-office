@@ -78,7 +78,7 @@ Word: add-in installed
 Excel: add-in installed
 Powerpoint: add-in installed
 
-Done. Now run "npm start", then quit and reopen Office.
+Done. Now run "npm run autostart", then quit and reopen Office.
 ```
 
 App nào báo `not found, skipped` nghĩa là máy bạn chưa cài hoặc chưa từng mở app đó. Hãy mở app một lần rồi chạy lại `npm run setup`. Nếu bạn chỉ dùng Office trên web thì bỏ qua thông báo này.
@@ -87,13 +87,17 @@ App nào báo `not found, skipped` nghĩa là máy bạn chưa cài hoặc chưa
 
 ### Bước 1: chạy server
 
-Mỗi lần muốn dùng, mở Terminal trong thư mục `claude-addin-office` và chạy:
+Trong Terminal, ở thư mục `claude-addin-office`, chạy lệnh này một lần:
 
 ```sh
-npm start
+npm run autostart
 ```
 
-Thấy dòng `Ready on https://localhost:52391` là được. **Để nguyên cửa sổ này** trong lúc dùng Office. Muốn tắt thì nhấn `Ctrl + C`.
+Thấy dòng `Claude-office is running` là có thể đóng Terminal. Từ giờ server tự chạy mỗi khi bạn đăng nhập máy, và tự chạy lại nếu bị lỗi. macOS có thể báo vừa thêm một mục chạy nền; mục này có thể mang tên **node**.
+
+Muốn tắt thì chạy `npm run autostart off`.
+
+**Muốn tự bật bằng tay?** Mỗi lần dùng, chạy `npm start` và để nguyên cửa sổ đó. Nhấn `Ctrl + C` để tắt. Chỉ chọn một trong hai cách, đừng dùng cả hai.
 
 ### Bước 2a: Office cài trên máy
 
@@ -263,9 +267,11 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| `Cannot reach the server` | Server chưa chạy. Chạy `npm start` rồi gửi lại |
+| `Cannot reach the server` | Server chưa chạy. Chạy `npm run autostart` trong thư mục `claude-addin-office` rồi gửi lại |
 | `The server restarted` | Đóng khung chat rồi mở lại |
-| `Port 52391 is in use` | Server đã chạy ở một cửa sổ Terminal khác. Dùng cửa sổ đó hoặc tắt nó đi |
+| `Port 52391 is in use` | Server đã chạy rồi, do tự chạy lúc đăng nhập hoặc ở một cửa sổ Terminal khác. Bạn không cần bật thêm |
+| `Claude did not start within a minute` | Kiểm tra mạng, và trả lời nếu macOS đang hiện câu hỏi nào |
+| Cập nhật xong mà không thấy gì đổi | Chạy lại `npm run autostart`, vì server chạy từ một bản sao |
 | `No certificate yet` | Chạy `npm run setup` |
 | Khung chat trắng hoặc báo không an toàn | Kiểm tra server đang chạy, chạy lại `npm run setup`, rồi thoát hẳn Office và mở lại |
 | Không thấy **Claude-office** trong menu | Trên máy: thoát hẳn app bằng `⌘ + Q` rồi mở lại. Trên web: upload lại `manifest.xml` |
@@ -274,7 +280,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 | Claude nói phiên bản Office không hỗ trợ | Cập nhật Office, hoặc mở file bằng Office trên web |
 | Một bước chạy quá lâu | Bấm nút dừng, rồi yêu cầu phần nhỏ hơn |
 
-Vẫn chưa được? Mở một [issue](https://github.com/trongvanphan/claude-addin-office/issues), kèm nội dung trong cửa sổ `npm start` và phiên bản Office. Hãy xoá thông tin riêng tư trước khi gửi.
+Vẫn chưa được? Mở một [issue](https://github.com/trongvanphan/claude-addin-office/issues), kèm phiên bản Office và nội dung trong cửa sổ `npm start`, hoặc trong file `~/Library/Logs/claude-office.log` nếu bạn dùng autostart. Hãy xoá thông tin riêng tư trước khi gửi.
 
 ## 10. Câu hỏi thường gặp
 
@@ -292,20 +298,22 @@ Vẫn chưa được? Mở một [issue](https://github.com/trongvanphan/claude-
 
 ## 11. Cập nhật và gỡ cài đặt
 
-**Cập nhật:** dừng server, rồi trong thư mục `claude-addin-office` chạy:
+**Cập nhật:** trong thư mục `claude-addin-office` chạy:
 
 ```sh
 git pull
 npm install
 npm run setup
-npm start
+npm run autostart
 ```
+
+Nếu bạn tự bật server bằng tay thì dừng nó trước, và dùng `npm start` ở lệnh cuối.
 
 Sau đó mở lại khung chat. Nếu dùng Office trên web và bản mới đổi tên hoặc icon, hãy upload lại `manifest.xml`.
 
 **Gỡ cài đặt:**
 
-1. Dừng server bằng `Ctrl + C`.
+1. Chạy `npm run autostart off`, hoặc dừng server bằng `Ctrl + C`.
 2. Xoá add-in khỏi Office trên máy:
    ```sh
    rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml

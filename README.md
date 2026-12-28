@@ -14,11 +14,13 @@ You need Node 22 or later, and Claude Code signed in to a paid plan.
 git clone https://github.com/trongvanphan/claude-addin-office.git
 cd claude-addin-office
 npm install
-npm run setup   # once; macOS asks for your password to trust the localhost certificate
-npm start       # keep this window open while you use Office
+npm run setup       # once; macOS asks for your password to trust the localhost certificate
+npm run autostart   # starts the server now and at every login
 ```
 
 Quit and reopen Word, Excel or PowerPoint, then choose **Home > Add-ins > Claude-office**. For Office on the web, upload `manifest.xml`; the [guide](docs/GUIDE.md#step-2b-office-on-the-web) shows how.
+
+To start the server by hand instead, use `npm start` and keep its window open. `npm run autostart off` turns the login start off.
 
 ## Before you use it
 
@@ -35,6 +37,7 @@ This is a personal project, not affiliated with Anthropic or Microsoft.
 - `src/agent.js`: the prompt, the `run_office_js` tool and the Agent SDK call.
 - `public/`: the chat pane. `runner.js` runs each step with a time limit, `files.js` reads attached files, `slides.js` reads slides and takes pictures of the changed ones, `tracking.js` turns on Track Changes in Word, `risk.js` decides which steps to ask about, `diagram.js` lays out diagrams and writes them as slide XML.
 - `scripts/setup.js`: creates the certificate and installs the manifest.
+- `scripts/autostart.js`: starts the server at login. It runs a copy in `~/Library/Application Support/claude-office`, because macOS keeps login items out of folders such as Documents.
 - `npm test`: tests. The pane tests open the real pane in headless Chrome, with stand-ins for Claude and Office; they are skipped if Chrome is not installed.
 
 ## License

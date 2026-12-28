@@ -341,7 +341,7 @@ async function send(text) {
       } else if (e.type === 'error') add('error', e.message);
       else if (e.type === 'done') finished = true;
     }
-    if (!finished) throw new Error('Lost the connection to the server. Check the window running "npm start".');
+    if (!finished) throw new Error('Lost the connection to the server. Send your message again.');
   } catch (err) {
     if (!accepted && !input.value) { // nothing was sent, so give it back
       input.value = text;
@@ -349,7 +349,7 @@ async function send(text) {
       setAttached([...mine, ...attached]);
     }
     if (signal.aborted) add('note', 'Stopped.');
-    else add('error', err instanceof TypeError ? 'Cannot reach the server. Run "npm start" and try again.' : err.message);
+    else add('error', err instanceof TypeError ? 'Cannot reach the server. Start it in Terminal with "npm run autostart", then try again.' : err.message);
   } finally {
     controller.abort(); // closes any step still waiting for an answer
     controller = null;

@@ -7,7 +7,7 @@ import { runTurn } from './agent.js';
 import { makeHistory } from './history.js';
 import { workspace } from './home.js';
 
-export const PORT = 52391; // also written in manifest.xml
+export const PORT = Number(process.env.CLAUDE_OFFICE_PORT) || 52391; // also written in manifest.xml
 const root = new URL('../', import.meta.url);
 const at = (p) => fileURLToPath(new URL(p, root));
 
