@@ -6,6 +6,8 @@
 
 Phù hợp nếu bạn dùng Mac, có gói Claude trả phí và muốn trợ lý AI trong Office. Để cài, bạn chỉ cần biết mở Terminal và dán lệnh.
 
+![Khung chat Claude-office: màn hình chào trong PowerPoint và kết quả trong Excel](docs/images/overview.png)
+
 **Mục lục**
 
 1. [Cách hoạt động](#1-cách-hoạt-động)
@@ -115,7 +117,7 @@ Từ lần sau, bấm nút **Claude-office** trên tab Home.
 1. Mở tài liệu trên trình duyệt, vào **Home > Add-ins** rồi mở phần quản lý add-in để tới cửa sổ **Office Add-ins**. Tên menu có thể khác nhau tuỳ phiên bản.
 2. Làm theo số trong hình: **(1)** bấm **Upload My Add-in**, **(2)** bấm **Browse** và chọn file `manifest.xml` trong thư mục `claude-addin-office`, **(3)** bấm **Upload**.
 
-<img src="docs/images/upload.png" width="600" alt="Cửa sổ Upload Add-in với ba bước được đánh số">
+![Cửa sổ Upload Add-in với ba bước được đánh số](docs/images/upload.png)
 
 3. Nếu trình duyệt hỏi quyền truy cập mạng nội bộ, chọn cho phép. Khung chat nằm trên máy bạn nên cần quyền này.
 
@@ -123,7 +125,7 @@ Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắ
 
 ## 5. Làm quen giao diện
 
-<img src="docs/images/tour.png" width="360" alt="Khung chat với các phần được đánh số từ 1 đến 6">
+![Khung chat với các phần được đánh số từ 1 đến 6](docs/images/tour.png)
 
 | Số | Phần | Dùng để |
 |---|---|---|
@@ -140,7 +142,9 @@ Khung chat và phần cài đặt dùng tiếng Anh, nhưng bạn cứ nhắn ti
 
 ### Gửi yêu cầu và theo dõi
 
-<img src="docs/images/running.png" width="360" alt="Claude đang làm việc, có danh sách bước và thời gian">
+![Trái: Claude đang làm việc. Phải: một bước đang chờ duyệt với nút Allow và Skip](docs/images/steps.png)
+
+*Trái: Claude đang làm việc. Phải: một bước đang chờ bạn duyệt.*
 
 Bấm vào một bước để xem code của nó. Dấu **✓** là xong. Dấu **✗** là bước đó lỗi hoặc bị bỏ qua; thường Claude sẽ tự thử cách khác nên bạn không cần làm gì.
 
@@ -150,7 +154,7 @@ Mỗi bước có tối đa 180 giây. Quá thời gian, bước bị dừng và
 
 Bật **Approve steps** khi làm với file quan trọng hoặc file người khác gửi.
 
-<img src="docs/images/approve.png" width="360" alt="Một bước đang chờ duyệt với nút Allow và Skip">
+Khi đó khung chat trông như hình bên phải ở trên:
 
 - **Allow:** cho bước này chạy.
 - **Skip:** bỏ qua. Claude sẽ hỏi bạn muốn làm thế nào.
@@ -159,7 +163,7 @@ Ngay cả bước chỉ đọc cũng cần duyệt, vì Claude phải đọc th�
 
 ### Xem kết quả
 
-<img src="docs/images/result.png" width="360" alt="Claude báo đã thêm dòng tổng bằng công thức SUM">
+![Claude báo đã thêm dòng tổng bằng công thức SUM](docs/images/result.png)
 
 Claude nói rõ đã sửa gì và ở đâu. Hãy nhìn lại tài liệu trước khi lưu hoặc gửi đi.
 
@@ -196,7 +200,7 @@ Claude nói rõ đã sửa gì và ở đâu. Hãy nhìn lại tài liệu trư�
 
 ## 9. Xử lý lỗi
 
-<img src="docs/images/server-down.png" width="360" alt="Lỗi Cannot reach the server">
+![Lỗi Cannot reach the server](docs/images/server-down.png)
 
 | Hiện tượng | Cách xử lý |
 |---|---|

@@ -4,7 +4,7 @@ A chat pane in Word, Excel and PowerPoint that lets Claude read and edit the ope
 
 **[User guide](docs/GUIDE.md)** · **[Hướng dẫn tiếng Việt](HDSD_VN.md)**
 
-<img src="docs/images/tour.png" width="300" alt="The pane in PowerPoint"> <img src="docs/images/result.png" width="300" alt="Claude adds a total row in Excel">
+![The Claude-office pane: the welcome screen in PowerPoint and a result in Excel](docs/images/overview.png)
 
 ## Quick start (macOS)
 

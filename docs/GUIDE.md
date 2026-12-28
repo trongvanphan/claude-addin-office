@@ -6,6 +6,8 @@
 
 It suits you if you use a Mac, have a paid Claude plan and want an AI assistant in Office. To install it, you only need to open Terminal and paste a few commands.
 
+![The Claude-office pane: the welcome screen in PowerPoint and a result in Excel](images/overview.png)
+
 **Contents**
 
 1. [How it works](#1-how-it-works)
@@ -114,7 +116,7 @@ After that, use the **Claude-office** button on the Home tab.
 1. Open a document in the browser. Go to **Home > Add-ins** and open the add-in management option to reach the **Office Add-ins** window. Menu names vary by version.
 2. Follow the numbers: **(1)** click **Upload My Add-in**, **(2)** click **Browse** and choose `manifest.xml` in the `claude-addin-office` folder, **(3)** click **Upload**.
 
-<img src="images/upload.png" width="600" alt="Upload Add-in window with three numbered steps">
+![Upload Add-in window with three numbered steps](images/upload.png)
 
 3. If the browser asks to access your local network, allow it. The pane is on your own computer, so it needs this.
 
@@ -122,7 +124,7 @@ If there is no **Upload My Add-in**, your organization may have turned it off. A
 
 ## 5. The pane at a glance
 
-<img src="images/tour.png" width="360" alt="The pane with parts numbered 1 to 6">
+![The pane with parts numbered 1 to 6](images/tour.png)
 
 | No. | Part | What it does |
 |---|---|---|
@@ -139,7 +141,9 @@ You can write in any language. Claude replies in the same one.
 
 ### Send a request and follow along
 
-<img src="images/running.png" width="360" alt="Claude working, with a list of steps and the time">
+![Left: Claude working. Right: a step waiting for approval with Allow and Skip buttons](images/steps.png)
+
+*Left: Claude working. Right: a step waiting for your approval.*
 
 Click a step to see its code. **✓** means done. **✗** means the step failed or was skipped; Claude usually tries another way, so you do not have to do anything.
 
@@ -149,7 +153,7 @@ Each step has up to 180 seconds. After that it is stopped, and Claude tries agai
 
 Turn on **Approve steps** for important files or files from other people.
 
-<img src="images/approve.png" width="360" alt="A step waiting for approval with Allow and Skip buttons">
+The pane then looks like the right side of the picture above:
 
 - **Allow** runs the step.
 - **Skip** leaves it out. Claude then asks what you want instead.
@@ -158,7 +162,7 @@ Steps that only read also need approval, because Claude has to read before it ca
 
 ### Check the result
 
-<img src="images/result.png" width="360" alt="Claude reports a total row added with a SUM formula">
+![Claude reports a total row added with a SUM formula](images/result.png)
 
 Claude says what it changed and where. Look at the document yourself before you save or send it.
 
@@ -195,7 +199,7 @@ Claude says what it changed and where. Look at the document yourself before you 
 
 ## 9. Troubleshooting
 
-<img src="images/server-down.png" width="360" alt="Cannot reach the server error">
+![Cannot reach the server error](images/server-down.png)
 
 | What you see | What to do |
 |---|---|
