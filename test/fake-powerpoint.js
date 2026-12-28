@@ -127,7 +127,7 @@
 
     globalThis.PowerPoint = { run: async (batch) => { const c = makeContext(); const value = await batch(c); await c.sync(); return value; } };
     globalThis.Office ??= {};
-    globalThis.Office.context = { requirements: { isSetSupported: (name, v) => name === 'PowerPointApi' && Number(v.split('.')[1]) <= version }, document: {} };
+    globalThis.Office.context = { requirements: { isSetSupported: (name, v) => /Api$/.test(name) && Number(v.split('.')[1]) <= version }, document: {} };
     return deck;
   };
 })();

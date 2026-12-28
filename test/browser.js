@@ -15,7 +15,7 @@ export const chromePath = [
   '/usr/bin/chromium',
 ].find((p) => p && existsSync(p));
 
-const fake = readFileSync(new URL('./fake-powerpoint.js', import.meta.url), 'utf8');
+const fake = ['./fake-powerpoint.js', './fake-word.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
 
 export async function openPane({ run, host = 'PowerPoint', files = [], version = 10, setup = '', width = 340, height = 720, dark = false, render }) {
   const server = createServer();

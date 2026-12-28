@@ -45,12 +45,16 @@
         <option value="sonnet">Sonnet</option>
         <option value="haiku">Haiku</option>
       </select>
-      <label class="toggle" title="Show each step and wait for your approval before running it"><input type="checkbox" id="ask"><span>Approve steps</span></label>
       <button id="send" type="submit" class="icon" title="Send" aria-label="Send" disabled><svg><use href="#i-send"/></svg></button>
     </div>
   </form>
+  <div class="options">
+    <label class="toggle" title="Show each step and wait for your approval before running it"><input type="checkbox" id="ask"><span>Approve steps</span></label>
+    <label class="toggle" id="track-option" title="Claude's edits become suggestions that you accept or reject on the Review tab" hidden><input type="checkbox" id="track" checked><span>Track changes</span></label>
+  </div>
   <script src="/files.js"></script>
   <script src="/slides.js"></script>
+  <script src="/tracking.js"></script>
   <script src="/runner.js"></script>
   <script src="/app.js"></script>
 </body>

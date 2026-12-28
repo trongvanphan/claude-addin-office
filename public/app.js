@@ -141,7 +141,7 @@ function offerRestore(undo) {
   keepScroll(() => log.append(row));
 }
 
-async function handleTool(e, signal, list, undo) {
+async function handleTool(e, signal, list, { undo, tracker }) {
   if (signal.aborted) return;
   const item = make('li', 'step');
   const step = make('details');
@@ -158,7 +158,15 @@ async function handleTool(e, signal, list, undo) {
   } else if (!signal.aborted) {
     const changes = undo && e.edits;
     if (changes) { restoreRow?.remove(); restoreRow = null; await undo.before(e.edits); }
-    result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures });
+    try {
+      // A step that only reads needs no tracking. If Claude does not say, assume that it writes.
+      if (e.edits !== false) await tracker?.before();
+      result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures });
+    } catch (err) {
+      result = { ok: false, error: `Not run, because Track Changes could not be turned on: ${err.message}. Tell the user; they can turn off "Track changes" under the message box.` };
+    } finally {
+      await tracker?.after(); // also when the step failed or was stopped halfway
+    }
     if (changes) await undo.after(); // also when the step failed or was stopped halfway
   }
   step.open = false;
@@ -247,11 +255,13 @@ async function send(text) {
   const clock = setInterval(() => { time.textContent = `Working… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
 
   const undo = host === 'PowerPoint' ? slideTools.makeUndo(PowerPoint) : null;
+  const track = !$('track-option').hidden && $('track').checked;
+  const tracker = track ? tracking.makeTracker(Word) : null;
   let bot = null, md = '', group = null, accepted = false, finished = false;
   const endGroup = () => { group?.finish(); group = null; };
 
   try {
-    const res = await post('/api/chat', { text: news ? `${text}\n\n${news}` : text, attachments: mine, host, apis, sessionId, model: $('model').value }, signal);
+    const res = await post('/api/chat', { text: news ? `${text}\n\n${news}` : text, attachments: mine, track, host, apis, sessionId, model: $('model').value }, signal);
     if (res.status === 403) throw new Error('The server restarted. Close this pane and open it again.');
     if (!res.ok) throw new Error(await res.text());
     accepted = true;
@@ -274,7 +284,7 @@ async function send(text) {
         group ||= addGroup();
         // Not awaited, so pings and the end of the stream are still read.
         const { list } = group;
-        queue = queue.then(() => handleTool(e, signal, list, undo)).catch((err) => { if (!signal.aborted) add('error', err.message); });
+        queue = queue.then(() => handleTool(e, signal, list, { undo, tracker })).catch((err) => { if (!signal.aborted) add('error', err.message); });
         keepScroll(() => log.append(working));
       } else if (e.type === 'error') add('error', e.message);
       else if (e.type === 'done') finished = true;
@@ -351,8 +361,8 @@ $('new').addEventListener('click', () => {
   input.focus();
 });
 
-// Remember the two settings. Some browsers block storage inside Office on the web.
-for (const [id, prop] of [['model', 'value'], ['ask', 'checked']]) {
+// Remember the settings. Some browsers block storage inside Office on the web.
+for (const [id, prop] of [['model', 'value'], ['ask', 'checked'], ['track', 'checked']]) {
   try {
     const saved = JSON.parse(localStorage.getItem(id));
     if (saved !== null) $(id)[prop] = saved;
@@ -375,6 +385,7 @@ Office.onReady(async (info) => {
   $('welcome').hidden = false;
   try {
     apis = supportedApis();
+    $('track-option').hidden = host !== 'Word' || !Office.context.requirements.isSetSupported('WordApi', '1.4');
     if (host === 'PowerPoint') await Promise.all(['/vendor/pptxgen.js', '/diagram.js'].map(loadScript));
     $('send').disabled = false;
     input.focus();
