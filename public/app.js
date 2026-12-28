@@ -12,14 +12,14 @@ const post = (path, body, signal) => fetch(path, {
 });
 
 const IDEAS = {
-  PowerPoint: ['Làm slide đang chọn trực quan hơn', 'Rút gọn chữ trên slide này', 'Thêm slide tóm tắt vào cuối'],
-  Word: ['Tóm tắt tài liệu này', 'Viết lại đoạn đang chọn cho rõ hơn', 'Tìm lỗi chính tả và chỗ khó hiểu'],
-  Excel: ['Giải thích bảng này', 'Thêm dòng tổng bằng công thức', 'Tìm số liệu bất thường'],
+  PowerPoint: ['Make the selected slide more visual', 'Shorten the text on this slide', 'Add a summary slide at the end'],
+  Word: ['Summarize this document', 'Rewrite the selected text more clearly', 'Find typos and unclear passages'],
+  Excel: ['Explain this table', 'Add a total row with formulas', 'Find unusual numbers'],
 };
 const HINTS = {
-  PowerPoint: 'Claude đọc và sửa được bài thuyết trình đang mở.',
-  Word: 'Claude đọc và sửa được tài liệu đang mở.',
-  Excel: 'Claude đọc và sửa được bảng tính đang mở.',
+  PowerPoint: 'Claude can read and edit the open presentation.',
+  Word: 'Claude can read and edit the open document.',
+  Excel: 'Claude can read and edit the open workbook.',
 };
 
 function make(tag, cls = '', text = '') {
@@ -53,7 +53,7 @@ function add(cls, text = '', tag = 'div') {
 
 function setButton(running) {
   $('send').replaceChildren(icon(running ? 'stop' : 'send'));
-  $('send').title = running ? 'Dừng' : 'Gửi';
+  $('send').title = running ? 'Stop' : 'Send';
   $('send').setAttribute('aria-label', $('send').title);
   $('new').disabled = running;
   document.body.classList.toggle('running', running);
@@ -93,7 +93,7 @@ function askUser(step, signal) {
   return new Promise((resolve) => {
     const row = make('div', 'ask');
     const finish = (yes) => { row.remove(); resolve(yes); };
-    for (const [label, yes] of [['Cho phép', true], ['Bỏ qua', false]]) {
+    for (const [label, yes] of [['Allow', true], ['Skip', false]]) {
       const b = make('button', '', label);
       b.type = 'button';
       b.onclick = () => finish(yes);
@@ -110,7 +110,7 @@ function askUser(step, signal) {
 function addGroup() {
   const el = add('steps', '', 'details');
   el.open = true;
-  const label = make('span', '', 'Đang thực hiện');
+  const label = make('span', '', 'Working through steps');
   const head = make('summary');
   head.append(icon('chevron'), label);
   const list = make('ol');
@@ -119,7 +119,8 @@ function addGroup() {
     list,
     finish() {
       el.open = false;
-      label.textContent = `Đã thực hiện ${list.children.length} bước`;
+      const n = list.children.length;
+      label.textContent = `${n} ${n === 1 ? 'step' : 'steps'}`;
     },
   };
 }
@@ -170,17 +171,17 @@ async function send(text) {
   setButton(true);
 
   const working = add('working');
-  const time = make('span', '', 'Đang suy nghĩ…');
+  const time = make('span', '', 'Thinking…');
   working.append(make('span', 'spin'), time);
   const began = Date.now();
-  const clock = setInterval(() => { time.textContent = `Đang làm việc… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
+  const clock = setInterval(() => { time.textContent = `Working… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
 
   let bot = null, md = '', group = null, finished = false;
   const endGroup = () => { group?.finish(); group = null; };
 
   try {
     const res = await post('/api/chat', { text, host, apis, sessionId, model: $('model').value }, signal);
-    if (res.status === 403) throw new Error('Server đã khởi động lại. Hãy đóng rồi mở lại khung này.');
+    if (res.status === 403) throw new Error('The server restarted. Close this pane and open it again.');
     if (!res.ok) throw new Error(await res.text());
 
     for await (const e of lines(res.body)) {
@@ -201,10 +202,10 @@ async function send(text) {
       } else if (e.type === 'error') add('error', e.message);
       else if (e.type === 'done') finished = true;
     }
-    if (!finished) throw new Error('Mất kết nối với server. Hãy kiểm tra cửa sổ đang chạy "npm start".');
+    if (!finished) throw new Error('Lost the connection to the server. Check the window running "npm start".');
   } catch (err) {
-    if (signal.aborted) add('note', 'Đã dừng.');
-    else add('error', err instanceof TypeError ? 'Không gọi được server. Hãy chạy "npm start" rồi thử lại.' : err.message);
+    if (signal.aborted) add('note', 'Stopped.');
+    else add('error', err instanceof TypeError ? 'Cannot reach the server. Run "npm start" and try again.' : err.message);
   } finally {
     controller.abort(); // closes any step still waiting for an answer
     controller = null;
@@ -254,7 +255,7 @@ for (const [id, prop] of [['model', 'value'], ['ask', 'checked']]) {
 
 Office.onReady(async (info) => {
   host = info.host;
-  if (!IDEAS[host]) return add('error', 'Hãy mở khung này từ Word, Excel hoặc PowerPoint.');
+  if (!IDEAS[host]) return add('error', 'Open this pane from Word, Excel or PowerPoint.');
   $('hint').textContent = HINTS[host];
   for (const idea of IDEAS[host]) {
     const b = make('button', '', idea);

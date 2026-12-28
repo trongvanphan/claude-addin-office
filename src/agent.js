@@ -25,7 +25,7 @@ If PowerPointApi 1.8 is available, check the result: slide.getImageAsBase64({ wi
 
 function systemPrompt(host, apis) {
   return `You are an assistant in a task pane inside Microsoft Office, working on the document the user has open.
-Reply in the user's language. Be brief: the pane is narrow. Say what you changed and where; do not show code unless asked.
+Reply in the language of the user's latest message, or English if that is unclear. Be brief: the pane is narrow. Say what you changed and where; do not show code unless asked.
 
 Your one tool, run_office_js, runs JavaScript in the task pane with the Office.js API. It is the only way to see or change the document.
 - Read what you need before you edit. Never guess at content.

@@ -1,51 +1,53 @@
 # Claude-office
 
-Khung chat trong Office, dùng Claude để đọc và sửa tài liệu đang mở. Chạy trên máy bạn, bằng tài khoản Claude đang đăng nhập trong Claude Code.
+[Tiếng Việt](README.vi.md)
 
-> Chỉ dùng cho cá nhân. Anthropic không cho phép đưa đăng nhập hoặc quota thuê bao Claude cho người khác dùng qua app của bạn. Muốn chia sẻ cho team thì phải chuyển sang API key.
+A chat pane in Word, Excel and PowerPoint that lets Claude read and edit the open document. It runs on your computer and uses the Claude account signed in to Claude Code.
 
-Dự án cá nhân, không liên kết với Anthropic hay Microsoft.
+> For personal use only. Anthropic does not allow offering Claude sign-in or subscription limits to other people through your own app. To share this with a team, switch to an API key.
 
-## Cài đặt (macOS, một lần)
+A personal project, not affiliated with Anthropic or Microsoft.
 
-Cần Node 22 trở lên và Claude Code đã đăng nhập (`claude auth status`).
+## Setup (macOS, once)
+
+You need Node 22 or later, and Claude Code signed in (`claude auth status`).
 
 ```sh
 npm install
-npm run setup   # macOS sẽ hỏi mật khẩu để tin chứng chỉ localhost
+npm run setup   # macOS asks for your password to trust the localhost certificate
 ```
 
-## Dùng hằng ngày
+## Daily use
 
-1. Chạy `npm start` và để cửa sổ đó mở.
-2. Mở Word, Excel hoặc PowerPoint. Lần đầu cần thoát hẳn rồi mở lại.
-3. Vào **Home > Add-ins**, chọn **Claude-office**. Sau đó có nút **Claude-office** trên tab Home.
+1. Run `npm start` and keep that window open.
+2. Open Word, Excel or PowerPoint. The first time, quit the app fully and reopen it.
+3. Go to **Home > Add-ins** and choose **Claude-office**. After that, a **Claude-office** button appears on the Home tab.
 
-**Office trên web:** ở hộp thoại *Upload My Add-in*, chọn file `manifest.xml`. Trình duyệt có thể hỏi quyền truy cập mạng nội bộ; hãy đồng ý, vì khung chat nằm ở `localhost`.
+**Office on the web:** choose `manifest.xml` in the *Upload My Add-in* dialog. The browser may ask to access your local network. Allow it, because the pane is served from `localhost`.
 
-## Nên biết
+## Good to know
 
-- Claude sửa tài liệu bằng cách chạy JavaScript (Office.js) trong khung chat. Bật **Duyệt từng bước** để xem và duyệt từng bước, nhất là với file người khác gửi.
-- Lưu một bản sao trước khi sửa lớn. Không phải thay đổi nào cũng Undo được.
-- Nội dung Claude đọc được gửi tới Anthropic theo tài khoản của bạn. Lịch sử chat nằm trong `~/.claude/projects`.
-- Claude trong add-in không có quyền chạy lệnh, đọc file trên máy hay dùng connector.
-- PowerPoint cũ thiếu một số API. Ví dụ, Claude chỉ tự xem được hình slide khi có PowerPointApi 1.8.
+- Claude edits the document by running JavaScript (Office.js) in the pane. Turn on **Approve steps** to review each step first, especially with files from other people.
+- Save a copy before large edits. Not every change can be undone.
+- Whatever Claude reads is sent to Anthropic under your account. Chat history is kept in `~/.claude/projects`.
+- Inside the add-in, Claude cannot run commands, read files on your computer or use connectors.
+- Older PowerPoint versions lack some APIs. For example, Claude can only look at a picture of a slide with PowerPointApi 1.8.
 
-## Gỡ cài đặt
+## Uninstall
 
 ```sh
 rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml
 ```
 
-Rồi mở Keychain Access và xoá chứng chỉ `localhost` có tổ chức `claude-addin-office`.
+Then open Keychain Access and delete the `localhost` certificate whose organization is `claude-addin-office`.
 
-## Cấu trúc
+## Layout
 
-- `src/server.js`: server HTTPS chỉ nghe trên `127.0.0.1`.
-- `src/agent.js`: prompt, tool `run_office_js` và lời gọi Agent SDK.
-- `public/`: khung chat.
-- `scripts/setup.js`: tạo chứng chỉ và cài manifest.
-- `npm test`: kiểm thử server.
+- `src/server.js`: HTTPS server that listens on `127.0.0.1` only.
+- `src/agent.js`: the prompt, the `run_office_js` tool and the Agent SDK call.
+- `public/`: the chat pane.
+- `scripts/setup.js`: creates the certificate and installs the manifest.
+- `npm test`: server tests.
 
 ## License
 

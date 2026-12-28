@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,24 +24,24 @@
   <main id="log" aria-live="polite">
     <section id="welcome" hidden>
       <img src="/icon-80.png" alt="" width="40" height="40">
-      <h1>Bạn muốn làm gì?</h1>
+      <h1>What would you like to do?</h1>
       <p id="hint"></p>
       <div id="ideas"></div>
     </section>
   </main>
 
   <form id="form">
-    <textarea id="input" rows="1" aria-label="Tin nhắn" placeholder="Nhắn cho Claude…"></textarea>
+    <textarea id="input" rows="1" aria-label="Message" placeholder="Message Claude…"></textarea>
     <div class="tools">
-      <button id="new" type="button" class="icon" title="Chat mới" aria-label="Chat mới"><svg><use href="#i-new"/></svg></button>
+      <button id="new" type="button" class="icon" title="New chat" aria-label="New chat"><svg><use href="#i-new"/></svg></button>
       <select id="model" aria-label="Model" title="Model">
-        <option value="">Mặc định</option>
+        <option value="">Default</option>
         <option value="opus">Opus</option>
         <option value="sonnet">Sonnet</option>
         <option value="haiku">Haiku</option>
       </select>
-      <label class="toggle" title="Hiện từng bước và chờ bạn đồng ý trước khi chạy"><input type="checkbox" id="ask"><span>Duyệt từng bước</span></label>
-      <button id="send" type="submit" class="icon" title="Gửi" aria-label="Gửi" disabled><svg><use href="#i-send"/></svg></button>
+      <label class="toggle" title="Show each step and wait for your approval before running it"><input type="checkbox" id="ask"><span>Approve steps</span></label>
+      <button id="send" type="submit" class="icon" title="Send" aria-label="Send" disabled><svg><use href="#i-send"/></svg></button>
     </div>
   </form>
   <script src="/app.js"></script>
