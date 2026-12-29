@@ -44,8 +44,23 @@
     return { ok: true, text };
   }
 
+  // What a step must not reach by name: the page with its settings and key, and ways to send something.
+  // Elements count too, because a browser makes a variable of every id. Together with strict mode this keeps
+  // ordinary code out. Code can still be written to get around it, so files from strangers need more care.
+  const HIDDEN = ['window', 'self', 'globalThis', 'top', 'parent', 'frames', 'opener', 'document', 'location', 'navigation', 'history', 'open',
+    'localStorage', 'sessionStorage', 'indexedDB', 'fetch', 'XMLHttpRequest', 'WebSocket', 'RTCPeerConnection', 'webkitRTCPeerConnection',
+    'setInterval', 'requestAnimationFrame', 'runner', 'risk', 'tracking', 'slideTools', 'diagram', 'files', 'marked', 'DOMPurify'];
+  const elements = () => [...(globalThis.document?.querySelectorAll('[id]') ?? [])].map((el) => el.id).filter((id) => /^\w+$/.test(id) && id !== 'new'); // new is a word of the language
+
+  function compile(code, names) {
+    const hidden = new Set([...HIDDEN, ...elements()]);
+    // The inner block lets the code use a hidden name for a variable of its own.
+    return new AsyncFunction(...names, ...[...hidden].filter((name) => !names.includes(name)), `"use strict"; {\n${code}\n}`);
+  }
+
   // Calls that change a deck. A step that has one must say which slides it changes, so they can be shown afterwards.
   const CHANGES = /\bdrawDiagram\(|\bslides\.add\(|\.(insertSlidesFromBase64|delete|clear|moveTo|applyLayout|applyTo|setZOrder|setSolidColor|addTextBox|addGeometricShape|addLine|addTable|addGroup|ungroup|deleteText|setImage)\(|\.(text|left|top|width|height|rotation|visible|bold|italic|underline|size|color|font\.name)\s*[-+*/]?=(?![=>])|\bObject\.assign\((?!\s*\{)/;
+  const ADDS = /drawDiagram|insertSlidesFromBase64|\bslides\.add\(/;
   const CHANGES_WORD = /\.(insert\w+|delete|clear|acceptAll\w*|rejectAll\w*)\(/;
 
   /**
@@ -57,6 +72,9 @@
     const deck = hostName === 'PowerPoint';
     if (deck && !edits && CHANGES.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes slides. Call it again with "edits": the ids of the slides it changes or deletes, or [] if it only adds slides.' };
+    }
+    if (deck && edits && !edits.length && CHANGES.test(code) && !ADDS.test(code)) {
+      return { ok: false, error: 'Not run: this step looks like it changes slides that exist, but "edits" is empty, so the user could not restore them. Call it again with the ids of these slides in "edits". If it changes none, name the slides it works on.' };
     }
     if (hostName === 'Word' && edits === false && CHANGES_WORD.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes the document. Call it again with "edits": true.' };
@@ -74,8 +92,9 @@
       try {
         if (over) return { ok: false, error: 'Stopped by the user' };
         // Helpers that Claude's code can call by name.
-        const helpers = !deck ? { attachments } : {
-          attachments,
+        const common = { attachments, setTimeout: (f, ms, ...values) => setTimeout(() => f(...values), ms) }; // a timer would give the page to `this`
+        const helpers = !deck ? common : {
+          ...common,
           readSlides: (from, to) => slideTools.read(api, from, to),
           drawDiagram: (spec) => {
             // Without this the slide would have no copy to restore.
@@ -85,7 +104,7 @@
         };
         const before = deck && edits ? await slideTools.ids(api) : null;
         onStart?.();
-        const value = await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers));
+        const value = await compile(code, [hostName, ...Object.keys(helpers)])(api, ...Object.values(helpers));
         // forEach(async ...) and a run() without await return before their work is done. Wait for that work too.
         while (busy.size) { await Promise.allSettled(busy); await new Promise((r) => { setTimeout(r); }); }
         clearTimeout(timer); // the step is done; taking pictures has its own limit

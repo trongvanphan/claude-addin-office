@@ -1,3 +1,6 @@
+// The security policy does not stop the page from going to another site, which could take text of the document along.
+globalThis.navigation?.addEventListener('navigate', (ev) => { if (new URL(ev.destination.url).origin !== location.origin) ev.preventDefault(); });
+
 const $ = (id) => document.getElementById(id);
 const token = document.querySelector('meta[name=pane-token]').content;
 const log = $('log');
@@ -14,6 +17,8 @@ const post = (path, body, signal) => fetch(path, {
   method: 'POST', signal, body: JSON.stringify(body),
   headers: { 'Content-Type': 'application/json', 'X-Pane-Token': token },
 });
+
+const RESTARTED = 'The server restarted. Close this pane and open it again.';
 
 const IDEAS = {
   PowerPoint: ['Turn this slide into a diagram', 'Shorten the text on this slide', 'Add a summary slide at the end'],
@@ -126,7 +131,11 @@ function offerRestore(undo) {
   b.type = 'button';
   b.title = 'Put these slides back as they were before this request. Your own later edits to them are lost too.';
   b.prepend(icon('undo'));
-  const info = make('span', '', undo.lost ? `${undo.lost} changed ${undo.lost === 1 ? 'slide has' : 'slides have'} no saved copy.` : '');
+  // PowerPoint leaves comments out of a copy, and an add-in cannot see whether there are any.
+  const info = make('span', '', [
+    undo.copied && 'Comments on these slides will be lost.',
+    undo.lost && `${undo.lost} changed ${undo.lost === 1 ? 'slide has' : 'slides have'} no saved copy.`,
+  ].filter(Boolean).join(' '));
   b.onclick = async () => {
     if (controller) return;
     b.disabled = $('send').disabled = true;
@@ -136,9 +145,9 @@ function offerRestore(undo) {
     try {
       const done = queue.then(() => undo.restore());
       queue = done.catch(() => {}); // later steps wait for it, also when it fails
-      await done;
+      const numbers = await done;
       news = '[Note from the pane, not from the user: the user restored the slides to how they were before your last changes. Slide ids are different now, so read the slides again before you edit.]';
-      row.replaceChildren('Slides restored.');
+      row.replaceChildren(numbers.length ? `Slides restored: ${numbers.join(', ')}.` : 'Slides restored.');
       restoreRow = null;
     } catch (err) {
       info.textContent = `Could not restore everything: ${err.message}`;
@@ -355,7 +364,7 @@ async function send(text) {
 
   try {
     const res = await post('/api/chat', { text, news, file: await fileUrl(), attachments: mine, track, host, apis, sessionId, model: $('model').value }, signal);
-    if (res.status === 403) throw new Error('The server restarted. Close this pane and open it again.');
+    if (res.status === 403) throw new Error(RESTARTED);
     if (!res.ok) throw new Error(await res.text());
     accepted = true;
     news = '';
@@ -425,8 +434,8 @@ $('form').addEventListener('submit', async (ev) => {
   send(text);
 });
 input.addEventListener('keydown', (ev) => {
-  // isComposing: Enter also confirms a word in Vietnamese input methods.
-  if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) return;
+  // Enter also confirms a word in Vietnamese input methods. Safari ends the word first and only says 229.
+  if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ev.keyCode === 229) return;
   ev.preventDefault();
   if (!controller) $('form').requestSubmit();
 });
@@ -461,7 +470,8 @@ $('new').addEventListener('click', async () => {
   log.replaceChildren($('welcome'));
   $('welcome').hidden = false;
   input.focus();
-  await post('/api/forget', { file: await fileUrl() }).catch(() => {}); // the next message replaces it anyway
+  const res = await post('/api/forget', { file: await fileUrl() }).catch(() => null); // the next message replaces it anyway
+  if (res?.status === 403) add('error', RESTARTED);
 });
 
 // Before there were three choices, "ask" was on or off.

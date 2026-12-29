@@ -164,16 +164,23 @@ test('Stop reaches Claude, trouble with the API is shown, and the chat goes on a
 
 const real = { skip: !process.env.REAL_CLAUDE && 'Uses your Claude account; run it with "npm run e2e"', timeout: 180000 };
 
-test('real Claude turns a slide into a diagram and looks at the result', real, async (t) => {
+test('real Claude turns the selected slide into a diagram and looks at the result', real, async (t) => {
   const app = await start(t, { real: true });
-  const steps = await slideFile('How an order is handled', (s) => s.addText('The customer places an order. We check stock. If the item is in stock, we pack it and ship it. If not, we order it from the supplier.', { x: 0.5, y: 1.6, w: 12, h: 3 }));
-  const pane = await app.open({ files: [await slideFile('Plan'), steps], setup: `deck.selected = ['257#']; deck.picture = '${PICTURE}';` });
+  const steps = (title, text) => slideFile(title, (s) => s.addText(text, { x: 0.5, y: 1.6, w: 12, h: 3 }));
+  const pane = await app.open({
+    files: [
+      await steps('How a return is handled', 'The customer sends the item back. We check it. If it is fine, we refund the money. If not, we call the customer.'),
+      await steps('How an order is handled', 'The customer places an order. We check stock. If the item is in stock, we pack it and ship it. If not, we order it from the supplier.'),
+    ],
+    setup: `deck.selected = ['257#']; deck.picture = '${PICTURE}';`,
+  });
   await pane.ev("document.getElementById('model').value = 'sonnet'");
-  await pane.ask('Turn slide 2 into a diagram. Keep its title.');
+  await pane.ask('Turn this slide into a diagram. Keep its title.');
   const log = await pane.log();
   assert.equal(await pane.ev("document.querySelector('.error')?.textContent"), undefined, log);
-  assert.deepEqual(await titles(pane), ['Plan', 'How an order is handled'], log);
+  assert.deepEqual(await titles(pane), ['How a return is handled', 'How an order is handled'], log);
   assert.match(await pane.ev('deck.xml(1)'), /<a:stCxn/, log);
+  assert.doesNotMatch(await pane.ev('deck.xml(0)'), /<a:stCxn/, log);
   assert.ok(await pane.ev("!!document.querySelector('.restore button') && !!document.querySelector('.bot')"), log);
 });
 

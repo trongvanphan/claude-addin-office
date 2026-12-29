@@ -153,7 +153,7 @@ The menu under the message box decides when Claude waits for you:
 
 | Choice | What happens |
 |---|---|
-| **Ask before risky steps** (default) | Reading and normal edits run by themselves. You are asked before Claude deletes or clears something, or replaces a lot at once |
+| **Ask before risky steps** (default) | Reading and normal edits run by themselves. You are asked before Claude deletes or clears something, replaces a lot at once, switches **Track changes** or contacts a web site |
 | **Ask before every step** | You are asked each time, also before Claude reads. Good for important files and files from other people |
 | **Never ask** | Everything runs by itself |
 
@@ -203,7 +203,8 @@ One message can hold up to 20 files, 20 MB together. Attached files are sent to 
 
 - Only the latest request that changed slides can be restored. The button is gone once a newer request changes slides, or when you start a new chat or close the pane.
 - Your own edits to the same slides after the request are lost too. Slides you added yourself stay, unless you added them at the very moment Claude was adding slides too.
-- Comments and similar extras on a restored slide may be lost, because PowerPoint puts back a copy.
+- **Comments on a restored slide are lost,** because PowerPoint leaves them out of the copy that comes back. Embedded objects, such as an Excel sheet or a think-cell chart, may be lost too. If a slide has any of these, go back with the version history of the file instead, or save a copy before you start.
+- Only the slides that Claude names before a step are copied. Afterwards the pane lists the numbers of the slides it restored, for example `Slides restored: 2, 5.` If another slide changed too, use Undo or the version history of the file.
 - If PowerPoint cannot copy a slide beforehand, the pane asks before Claude deletes something on it, and tells you when that slide cannot be restored.
 - It needs a recent PowerPoint or PowerPoint on the web.
 
@@ -224,7 +225,7 @@ Describe the content, or ask Claude to turn a slide's text into a diagram. The a
 
 The result is made of normal PowerPoint shapes, so you can still edit the text, colours and positions. The arrows are attached to the boxes and are meant to follow when you move one.
 
-- To draw on an existing slide, Claude puts a copy with the diagram in its place and removes the original. **Comments on that slide may be lost**, so ask for a new slide if you need to keep them.
+- To draw on an existing slide, Claude puts a copy with the diagram in its place and removes the original. **Comments on that slide are lost**, so ask for a new slide if you need to keep them.
 - Drawing on an existing slide needs a recent PowerPoint or PowerPoint on the web. Older versions can still add a new slide with a diagram.
 
 ### Requests to try
@@ -261,7 +262,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 - **Chat history stays on your computer** and can include document content. The chats shown in the pane, for the last 200 files, are in `~/Library/Application Support/claude-office`. Press **+** to delete the one of the open file. Claude Code keeps its own copy in `~/.claude/projects`.
 - **Claude in the pane works only on the open document.** Apart from the files you attach, it cannot read other files. It cannot run commands or use connectors.
 - **Do not use it on a Mac that you share.** While the server runs, other accounts on the same Mac could reach it and use your Claude plan. Other computers cannot.
-- **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Choose **Ask before every step**.
+- **Be careful with files you do not trust.** A document can contain text meant to trick an AI into changing it or sending its text to a web site. The pane blocks the usual ways to do that, but not every way. Choose **Ask before every step**, and skip a step that you do not expect.
 
 ## 9. Troubleshooting
 
