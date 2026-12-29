@@ -137,7 +137,7 @@ test('restore says when there is no copy', async () => {
   assert.equal(undo.lost, 1);
 
   // A step that names no slide although it changes one is refused, because nobody could restore that slide.
-  for (const code of [DELETE('256#'), setText('256#', 'x'), "slide.shapes.addTextBox('x')"]) assert.match((await runStep(code, [])).error, /changes slides that exist/);
+  for (const code of [DELETE('256#'), setText('256#', 'x'), "slide.shapes.addTextBox('x')", `const seen = new Set(); seen.add(1); ${setText('256#', 'x')}`]) assert.match((await runStep(code, [])).error, /changes slides that exist/);
 
   // Drawing on a slide without naming it is refused, because it replaces the slide.
   assert.match((await runStep(DRAW('256#'), [])).error, /onSlide in "edits"/);

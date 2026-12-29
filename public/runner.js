@@ -60,7 +60,7 @@
 
   // Calls that change a deck. A step that has one must say which slides it changes, so they can be shown afterwards.
   const CHANGES = /\bdrawDiagram\(|\bslides\.add\(|\.(insertSlidesFromBase64|delete|clear|moveTo|applyLayout|applyTo|setZOrder|setSolidColor|addTextBox|addGeometricShape|addLine|addTable|addGroup|ungroup|deleteText|setImage)\(|\.(text|left|top|width|height|rotation|visible|bold|italic|underline|size|color|font\.name)\s*[-+*/]?=(?![=>])|\bObject\.assign\((?!\s*\{)/;
-  const ADDS = /drawDiagram|insertSlidesFromBase64|\.add\(/; // slides, not shapes
+  const ADDS = /drawDiagram|insertSlidesFromBase64|\bslides\.add\(/;
   const CHANGES_WORD = /\.(insert\w+|delete|clear|acceptAll\w*|rejectAll\w*)\(/;
 
   /**
@@ -92,7 +92,7 @@
       try {
         if (over) return { ok: false, error: 'Stopped by the user' };
         // Helpers that Claude's code can call by name.
-        const common = { attachments, setTimeout: (f, ms) => setTimeout(() => f(), ms) }; // a timer would give the page to `this`
+        const common = { attachments, setTimeout: (f, ms, ...values) => setTimeout(() => f(...values), ms) }; // a timer would give the page to `this`
         const helpers = !deck ? common : {
           ...common,
           readSlides: (from, to) => slideTools.read(api, from, to),
