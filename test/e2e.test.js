@@ -179,7 +179,7 @@ test('real Claude turns a slide into a diagram and looks at the result', real, a
 
 test('real Claude fixes typos in Word as tracked changes and remembers the chat', real, async (t) => {
   const app = await start(t, { real: true });
-  const pane = await app.open({ host: 'Word', setup: "window.doc = fakeWord(['The meetting is on Monday.', 'Please bring your laptop.']);" });
+  const pane = await app.open({ host: 'Word', setup: "window.doc = fakeWord(['Teh meetting is on Mondya.', 'Please brign your laptop.']);" });
   await pane.ev("document.getElementById('model').value = 'sonnet'");
   await pane.ask('Fix the typos. My project is called Bluebird.');
   assert.deepEqual(await pane.ev('doc.paragraphs'), ['The meeting is on Monday.', 'Please bring your laptop.'], await pane.log());

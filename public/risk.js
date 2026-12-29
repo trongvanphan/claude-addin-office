@@ -3,7 +3,7 @@
 (() => {
   const DELETES = /\bdelete\b|\.(clear\w*|deleteText|removeDuplicates|replaceAll|acceptAll|rejectAll|acceptAllChanges|rejectAllChanges|convertToRange|close)\(/;
   const HIDDEN_CALL = /\]\s*\(|\beval\b|\bFunction\s*\(|\bconstructor\b/; // x['delete'](), x[name]()
-  const REGEX = /(?<=[(=,:]\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//g; // /[A-Z](\d+)/ is no call
+  const REGEX = /(?<=(?:[(=,:]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//g; // /[A-Z](\d+)/ is no call
   // Track Changes does not cover these.
   const NOT_TRACKED = /\.(acceptAll\w*|rejectAll\w*|accept|close)\(|(?<!\bPromise)\.reject\(|\bcomments?\b[^;\n]*\.delete\(/i;
 
@@ -26,20 +26,20 @@
     const kind = chain.match(/slide|shape/gi)?.at(-1).toLowerCase();
     const name = chain.match(/^[\w$]+/)?.[0];
     if (kind || !name || !hops) return kind || '';
-    // Where the name comes from: `name = ...`, `for (name of ...)` or `....forEach((name) => `
+    // Where the name comes from: `name = ...`, `for (name of ...)` or `....forEach((name) => `, also with [i, name] or function (name)
     const n = name.replace(/\$/g, '\\$&');
     const origins = [
       ...[...code.slice(0, end).matchAll(new RegExp(`(?<![\\w$.])${n}\\s*=(?![=>])`, 'g'))].map((m) => {
         const from = m.index + m[0].length;
         return [m.index, from + code.slice(from).match(/^(?:[^;\n]|\n\s*\??\.)*/)[0].trimEnd().length];
       }),
-      ...[...code.slice(0, end).matchAll(new RegExp(`(?<![\\w$.])${n}\\s+of\\s+`, 'g'))].map((m) => {
+      ...[...code.slice(0, end).matchAll(new RegExp(`(?<![\\w$.])${n}\\s*\\]?\\s+of\\s+`, 'g'))].map((m) => {
         const from = m.index + m[0].length;
         let depth = 0, to = from;
         for (; to < code.length; to++) { if (code[to] === '(') depth++; else if (code[to] === ')' && !depth--) break; }
         return [m.index, to];
       }),
-      ...[...code.slice(0, end).matchAll(new RegExp(`\\((?:\\s*async\\b)?\\s*\\(?\\s*${n}\\s*(?:,[^()]*)?\\)?\\s*=>`, 'g'))].map((m) => [m.index, m.index]),
+      ...[...code.slice(0, end).matchAll(new RegExp(`\\((?:\\s*async\\b)?\\s*\\(?\\s*${n}\\s*(?:,[^()]*)?\\)?\\s*=>|\\(\\s*(?:async\\s+)?function\\b[^()]*\\(\\s*${n}\\s*[,)]`, 'g'))].map((m) => [m.index, m.index]),
     ].filter(([at]) => at < end).sort((a, b) => b[0] - a[0]);
     return origins.length ? kindOf(code, origins[0][1], hops - 1) : '';
   }

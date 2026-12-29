@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deckOf, runStep } from './deck.js';
+import { deckOf, runStep, slideFile } from './deck.js';
 import { toolContent } from '../src/agent.js';
 
 const { findProblems } = globalThis.slideTools;
@@ -195,6 +195,32 @@ test('restore keeps the order when slides were deleted or moved in several steps
   }
 });
 
+test('restore keeps the order when Claude moves a slide it added', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  globalThis.agenda = await slideFile('Agenda');
+  const undo = await turn([
+    ['await PowerPoint.run(async (c) => { c.presentation.insertSlidesFromBase64(agenda, {}); })', []], // lands at the start
+    ["await PowerPoint.run(async (c) => { c.presentation.slides.getItem('259#').moveTo(3); })", ['259#']],
+    [setText('256#', 'A2'), ['256#']],
+  ]);
+  assert.deepEqual(await titles(deck), ['A2', 'B', 'C', 'Agenda']);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'C']);
+});
+
+test('a step that never ran leaves nothing to restore', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  await undo.before(['256#'], ''); // the user stops or skips the step here
+  assert.equal(undo.any, false);
+  deck.slides[0].base64 = await slideFile('Mine');
+  await undo.before(['257#'], '');
+  await runStep(setText('257#', 'B2'), ['257#']);
+  await undo.after();
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['Mine', 'B']);
+});
+
 test('one slide that cannot be copied does not take the others along', async () => {
   const deck = await deckOf(['A', 'B', 'C']);
   deck.noExport = ['257#'];
@@ -266,9 +292,17 @@ test('work that the code does not wait for is finished before the step ends, or 
   assert.deepEqual(globalThis.refused, ['Step was stopped', 'Step was stopped']);
 });
 
+test('a run that the code forgets to wait for is finished before the step ends', async () => {
+  const deck = await deckOf(['A', 'B']);
+  globalThis.pause = () => new Promise((ok) => setTimeout(ok, 30));
+  const r = await runStep("PowerPoint.run(async (c) => { await pause(); c.presentation.slides.getItem('256#').delete(); await c.sync(); })", ['256#']);
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(await titles(deck), ['B']);
+});
+
 test('changes with += or Object.assign also have to name the slide', async () => {
   await deckOf(['A']);
-  for (const change of ['shape.left += 20', 'shape.rotation = 90', 'shape.visible = false', 'Object.assign(shape, { left: 5 })']) {
+  for (const change of ['shape.left += 20', 'shape.rotation = 90', 'shape.visible = false', 'shape.font = {}; shape.font.name = "Arial"', 'shape.italic = true', 'shape.fill?.setImage("")', 'Object.assign(shape, { left: 5 })']) {
     assert.match((await runStep(`const shape = {}; ${change}`)).error, /looks like it changes slides/, change);
   }
   assert.equal((await runStep('const all = Object.assign({}, { a: 1 }); return all.a')).text, '1');

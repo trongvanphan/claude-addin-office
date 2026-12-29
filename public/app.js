@@ -198,7 +198,8 @@ async function handleTool(e, signal, list, { undo, tracker }) {
     }));
     try {
       const uncopied = changes ? await undo.before(e.edits, e.code) : [];
-      if (uncopied.length && !(await allowed(false))) result = DECLINED;
+      if (signal.aborted) result = { ok: false, error: 'Stopped by the user' }; // before a question that nobody would answer
+      else if (uncopied.length && !(await allowed(false))) result = DECLINED;
       else {
         // A step that only reads needs no tracking. If Claude does not say, assume that it writes.
         if (e.edits !== false) {
