@@ -8,6 +8,7 @@
   "scripts": {
     "setup": "node scripts/setup.js",
     "start": "node src/server.js",
+    "autostart": "node scripts/autostart.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {

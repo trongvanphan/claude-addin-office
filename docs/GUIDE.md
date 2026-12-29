@@ -77,7 +77,7 @@ Word: add-in installed
 Excel: add-in installed
 Powerpoint: add-in installed
 
-Done. Now run "npm start", then quit and reopen Office.
+Done. Now run "npm run autostart", then quit and reopen Office.
 ```
 
 `not found, skipped` means that app is not installed or has never been opened. Open it once and run `npm run setup` again. If you only use Office on the web, ignore this message.
@@ -86,13 +86,17 @@ Done. Now run "npm start", then quit and reopen Office.
 
 ### Step 1: start the server
 
-Each time you want to use it, open Terminal in the `claude-addin-office` folder and run:
+In Terminal, in the `claude-addin-office` folder, run this once:
 
 ```sh
-npm start
+npm run autostart
 ```
 
-Wait for `Ready on https://localhost:52391`. **Keep this window open** while you use Office. Press `Ctrl + C` to stop it.
+When it says `Claude-office is running`, you can close Terminal. The server now also starts each time you log in, and restarts by itself if it crashes. macOS may show a message that a background item was added; it can appear under the name **node**.
+
+To turn this off, run `npm run autostart off`.
+
+**Prefer to start it by hand?** Run `npm start` each time instead and keep that window open. Press `Ctrl + C` to stop it. Use one way or the other, not both.
 
 ### Step 2a: Office on your Mac
 
@@ -263,9 +267,11 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 
 | What you see | What to do |
 |---|---|
-| `Cannot reach the server` | The server is not running. Run `npm start` and send again |
+| `Cannot reach the server` | The server is not running. Run `npm run autostart` in the `claude-addin-office` folder and send again |
 | `The server restarted` | Close the pane and open it again |
-| `Port 52391 is in use` | The server already runs in another Terminal window. Use that one or stop it |
+| `Port 52391 is in use` | The server already runs, at login or in another Terminal window. You do not need to start it again |
+| `Claude did not start within a minute` | Check your internet connection, and answer any question that macOS shows |
+| An update changed nothing | Run `npm run autostart` again, because the server runs a copy |
 | `No certificate yet` | Run `npm run setup` |
 | Blank pane or a security warning | Check that the server is running, run `npm run setup` again, then quit and reopen Office |
 | No **Claude-office** in the menu | On a Mac, quit the app with `⌘ + Q` and reopen it. On the web, upload `manifest.xml` again |
@@ -274,7 +280,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 | Claude says your Office version lacks something | Update Office, or open the file in Office on the web |
 | A step takes too long | Press Stop, then ask for a smaller part |
 
-Still stuck? Open an [issue](https://github.com/trongvanphan/claude-addin-office/issues) with the text from the `npm start` window and your Office version. Remove private information first.
+Still stuck? Open an [issue](https://github.com/trongvanphan/claude-addin-office/issues) with your Office version and the text from the `npm start` window, or from the file `~/Library/Logs/claude-office.log` if you use autostart. Remove private information first.
 
 ## 10. Questions
 
@@ -292,20 +298,22 @@ Still stuck? Open an [issue](https://github.com/trongvanphan/claude-addin-office
 
 ## 11. Update and uninstall
 
-**Update:** stop the server, then in the `claude-addin-office` folder run:
+**Update:** in the `claude-addin-office` folder run:
 
 ```sh
 git pull
 npm install
 npm run setup
-npm start
+npm run autostart
 ```
+
+If you start the server by hand, stop it first and end with `npm start` instead.
 
 Then reopen the pane. On the web, upload `manifest.xml` again if the name or icon changed.
 
 **Uninstall:**
 
-1. Stop the server with `Ctrl + C`.
+1. Run `npm run autostart off`, or stop the server with `Ctrl + C`.
 2. Remove the add-in from Office on your Mac:
    ```sh
    rm ~/Library/Containers/com.microsoft.{Word,Excel,Powerpoint}/Data/Documents/wef/claude-addin-office.xml

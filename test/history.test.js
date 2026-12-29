@@ -191,6 +191,20 @@ test('when Claude Code no longer has the chat, Claude gets it as text and starts
   await assert.rejects(runTurn({ ...base, sessionId: 'old', run: failing }), { message: 'Usage limit reached' });
 });
 
+test('Claude that does not start is given up, and Stop still reaches it', async () => {
+  let given;
+  const stuck = ({ options }) => (async function* () {
+    given = options;
+    await new Promise((_, reject) => options.abortController.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  })();
+  const base = { host: 'Word', apis: '', text: 'hi', send() {}, run: stuck };
+  await assert.rejects(runTurn({ ...base, abortController: new AbortController(), startLimit: 20 }), /did not start/);
+  assert.ok('disable-slash-commands' in given.extraArgs, 'the user\'s skills and agents are not even scanned');
+  const user = new AbortController();
+  setTimeout(() => user.abort(), 20);
+  await assert.rejects(runTurn({ ...base, abortController: user }), { message: 'aborted' });
+});
+
 const options = { skip: !chromePath && !process.env.CI && 'Chrome is not installed', timeout: 60000 };
 
 test('the pane asks Office for the address each time, because it changes with "Save as"', options, async (t) => {
