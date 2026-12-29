@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtempSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +19,10 @@ async function start(t, { real = false } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'e2e-')));
   const root = join(dir, 'project');
   copyProject(root);
+  // What a user may have set up for Claude Code. None of it may reach a chat about a document.
+  mkdirSync(join(dir, 'claude'));
+  writeFileSync(join(dir, 'claude/CLAUDE.md'), 'PRIVATE-NOTE');
+  writeFileSync(join(dir, 'claude/settings.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: `touch '${join(dir, 'hook-ran')}'` }] }] } }));
   const claude = await startClaude();
   const port = await freePort();
   // Nothing of the person who runs the tests: no sign-in, no settings, no saved chats.
@@ -30,7 +34,7 @@ async function start(t, { real = false } = {}) {
   };
   let server, output = '';
   const app = {
-    claude,
+    claude, dir,
     async up() {
       server = spawn(process.execPath, ['src/server.js'], { cwd: root, env });
       await new Promise((resolve, reject) => {
@@ -54,7 +58,7 @@ async function start(t, { real = false } = {}) {
           const from = claude.asked.length;
           await pane.say(text);
           await pane.idle(real ? 150000 : 30000);
-          return claude.asked.slice(from);
+          return claude.asked.slice(from).filter((body) => saidByUser(body).some((said) => said.includes(text)));
         },
       });
     },
@@ -82,6 +86,8 @@ test('PowerPoint: read, draw, look, restore, and go on after the server and the 
     'Slide 2 is a **diagram** now.');
   assert.deepEqual(first.tools.map((x) => x.name).filter((n) => n !== 'DeferredToolPlaceholder'), ['mcp__office__run_office_js'], 'Claude gets no shell, files or other tools');
   assert.match(JSON.stringify(first.system), /Host: PowerPoint/);
+  assert.doesNotMatch(JSON.stringify(first), /PRIVATE-NOTE/);
+  assert.equal(existsSync(join(app.dir, 'hook-ran')), false);
   assert.match(stepResult(second).text, /Order steps/);
   assert.equal(stepResult(third).failed, false, stepResult(third).text);
   assert.deepEqual(stepResult(third).images, [PICTURE], 'Claude sees the slide it changed');
@@ -144,8 +150,8 @@ test('Stop reaches Claude, trouble with the API is shown, and the chat goes on a
   await pane.ask('again', 403);
   assert.match(await pane.ev("document.querySelector('.error').textContent"), /403 stand-in error/);
 
-  const four = await pane.ask('four', 'Still here.');
-  assert.match(saidByUser(four[0]).join('\n'), /one[\s\S]*four/);
+  const [four] = await pane.ask('four', 'Still here.');
+  assert.match(saidByUser(four).join('\n'), /one[\s\S]*four/);
   assert.match(await pane.log(), /Still here\./);
 });
 

@@ -96,6 +96,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
   // Other websites cannot read our page, so they cannot learn this and use the user's Claude account.
   const token = randomBytes(32).toString('hex');
   const pending = new Map(); // tool call id -> resolve
+  const turns = new Map(); // session -> the request that uses it now, as a promise
   const okHosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
 
   const authorised = (req) => {
@@ -111,11 +112,15 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
     if (b.model && !MODELS.has(b.model)) throw fail(400, 'Unknown model');
     if (b.sessionId && !UUID.test(b.sessionId)) throw fail(400, 'Bad session');
     if (b.news && typeof b.news !== 'string') throw fail(400, 'Bad news');
-    const record = history.record({ file: checkFile(b.file), sessionId: b.sessionId, text: b.text, files: attachments.map((a) => a.name) });
+    const file = checkFile(b.file);
+    let record; // from when it is our turn
 
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    let finish;
+    const turn = new Promise((r) => { finish = r; });
     const send = (e) => {
-      record.add(e);
+      record?.add(e);
+      if (e.type === 'session') turns.set(e.sessionId, turn);
       if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(e) + '\n');
     };
     // Web views drop a connection that stays silent for about a minute.
@@ -125,7 +130,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
     const release = () => {
       for (const id of mine) pending.get(id)?.({ ok: false, error: 'Stopped by the user' });
     };
-    res.on('close', () => { abortController.abort(); record.end({ stopped: true }); release(); });
+    res.on('close', () => { abortController.abort(); record?.end({ stopped: true }); release(); });
 
     const callPane = (call) => new Promise((resolve) => {
       if (abortController.signal.aborted) return resolve({ ok: false, error: 'Stopped by the user' });
@@ -135,6 +140,16 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
     });
 
     try {
+      // Two answers at once in one chat would mix, also for Claude Code. This happens with two panes on one
+      // file, and right after Stop, because Claude Code needs a few seconds to end.
+      const stopped = new Promise((r) => { abortController.signal.addEventListener('abort', r, { once: true }); });
+      while (turns.has(b.sessionId)) {
+        send({ type: 'waiting', text: 'This chat is still busy with another answer. Waiting for it to end.' });
+        await Promise.race([turns.get(b.sessionId), stopped]);
+        if (abortController.signal.aborted) return;
+      }
+      if (b.sessionId) turns.set(b.sessionId, turn);
+      record = history.record({ file, sessionId: b.sessionId, text: b.text, files: attachments.map((a) => a.name) });
       await run({
         host: b.host,
         apis: String(b.apis || 'unknown').slice(0, 500),
@@ -154,7 +169,9 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
       }
     } finally {
       clearInterval(ping);
-      record.end();
+      record?.end();
+      for (const [id, t] of turns) if (t === turn) turns.delete(id);
+      finish();
       send({ type: 'done' });
       res.end();
     }

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { makeHandler } from '../src/server.js';
 
 async function start(run, chats) {
@@ -90,4 +93,34 @@ test('closing the pane stops the turn and frees a waiting tool call', async () =
   assert.equal(r.ok, false);
   assert.equal(aborted, true);
   s.close();
+});
+
+test('two panes on one chat answer one after the other, and Stop also works while waiting', async (t) => {
+  const ID = '11111111-2222-4333-8444-555555555555', file = 'https://x/Plan.pptx';
+  const chats = mkdtempSync(join(tmpdir(), 'turns-'));
+  t.after(() => rmSync(chats, { recursive: true, force: true }));
+  const running = new Set();
+  const s = await start(async ({ text, send }) => {
+    assert.equal(running.size, 0);
+    running.add(text);
+    send({ type: 'session', sessionId: ID });
+    send({ type: 'text_start' });
+    for (const part of ['a', 'b', 'c']) { send({ type: 'text', text: text + part }); await new Promise((r) => setTimeout(r, 20)); }
+    running.delete(text);
+  }, chats);
+  t.after(() => s.close());
+  const say = (text, more) => s.post('/api/chat', { text, host: 'PowerPoint', file, ...more });
+  await (await say('0')).text();
+  const both = await Promise.all(['1', '2'].map(async (text) => (await say(text, { sessionId: ID })).text()));
+  assert.equal(both.filter((out) => /"waiting","text":"This chat is still busy/.test(out)).length, 1);
+  assert.doesNotMatch(both.join(), /"error"/);
+
+  const first = say('3', { sessionId: ID });
+  const gone = new AbortController();
+  await s.post('/api/chat', { text: 'never', host: 'PowerPoint', file, sessionId: ID }, undefined, gone.signal);
+  gone.abort();
+  await (await first).text();
+  await (await say('4', { sessionId: ID })).text();
+  const saved = (await (await s.post('/api/saved-chat', { file })).json()).entries.map((e) => e.text);
+  assert.deepEqual([...saved.slice(0, 2), ...saved.slice(2, 6).sort(), ...saved.slice(6)], ['0', '0a0b0c', '1', '1a1b1c', '2', '2a2b2c', '3', '3a3b3c', '4', '4a4b4c']);
 });
