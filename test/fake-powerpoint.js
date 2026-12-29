@@ -104,8 +104,10 @@
         }),
         slideMasters: proxy(async () => ({ items: Array.from({ length: deck.masters }, (_, i) => ({ id: `m${i}` })) })),
         pageSetup: proxy(async () => ({ slideWidth: 960, slideHeight: 540 })),
+        getSelectedSlides: () => proxy(async () => ({ items: deck.selected.map((id) => { const p = slide(id); Object.defineProperty(p, 'id', { value: id }); return p; }) }), { getItemAt: (n) => slide(deck.selected[n]) }),
         setSelectedSlides: (ids) => later(async () => { ids.forEach(find); deck.selected = ids; }),
-        insertSlidesFromBase64: (base64, { targetSlideId } = {}) => later(async () => {
+        insertSlidesFromBase64: (base64, { targetSlideId, formatting } = {}) => later(async () => {
+          deck.formatting = formatting;
           await slideXml(base64); // a broken file fails here
           if (deck.failInsert && --deck.failInsert === 0) throw new Error('GeneralException');
           const at = targetSlideId ? find(targetSlideId) + 1 : 0;

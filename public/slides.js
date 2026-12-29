@@ -153,6 +153,7 @@
 
     return {
       get any() { return canUndo() && saved.size + added.size > 0; },
+      get copied() { return saved.size; },
       get lost() { return lost.size; },
 
       /** Returns the ids of slides that could not be copied. Throws when the step must not run. */
@@ -200,7 +201,7 @@
         if (start.filter((id) => now.includes(id)).some((id, i) => id !== kept[i])) moved = true;
       },
 
-      // Puts the saved slides back where they were and removes the ones Claude added.
+      // Puts the saved slides back where they were and removes the ones Claude added. Returns the numbers of the restored slides.
       restore: () => api.run(async (context) => {
         const { presentation } = context;
         const list = async () => { presentation.slides.load('items/id'); await context.sync(); return presentation.slides.items.map((s) => s.id); };
@@ -212,7 +213,7 @@
           const here = now.includes(id);
           const target = here && !moved ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a) && !added.has(a)); // Claude may have moved the ones it added
           // Keeping the source formatting would copy the theme into the deck, so do it only when themes can differ.
-          presentation.insertSlidesFromBase64(file, { formatting: here || oneTheme ? 'UseDestinationTheme' : 'KeepSourceFormatting', targetSlideId: target });
+          presentation.insertSlidesFromBase64(file, { formatting: (here && !moved) || oneTheme ? 'UseDestinationTheme' : 'KeepSourceFormatting', targetSlideId: target });
           await context.sync();
           const next = await list();
           const fresh = next.filter((x) => !now.includes(x));
@@ -228,7 +229,8 @@
         added.clear();
         moved = false;
         if (newId.size && supports('1.5')) { presentation.setSelectedSlides([newId.values().next().value]); await context.sync(); }
-        return newId.size;
+        now = await list();
+        return [...newId.values()].filter((id) => now.includes(id)).map((id) => now.indexOf(id) + 1).sort((a, b) => a - b);
       }),
     };
   }

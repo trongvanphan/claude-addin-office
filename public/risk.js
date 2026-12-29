@@ -7,6 +7,11 @@
   // Track Changes does not cover these.
   const NOT_TRACKED = /\.(acceptAll\w*|rejectAll\w*|accept|close)\(|(?<!\bPromise)\.reject\(|\bcomments?\b[^;\n]*\.delete\(/i;
 
+  const SWITCHES_TRACKING = /\bchangeTrackingMode\b['"]?\s*\]?\s*(?:=(?!=)|:)/;
+  const REPLACES_ALL = /\bbody\.insert\w+\([^;]*,\s*['"]Replace['"]/;
+  // The security policy of the page covers neither Office's own browser windows nor what a document loads.
+  const WEB = /\b(openBrowserWindow|displayDialogAsync)\b|\bWEBSERVICE\s*\(|["'`]=[^"'`]*\bIMAGE\s*\(|<img\b[^>]*\bsrc\s*=\s*\\?["']?https?:/i;
+
   // Where the expression that ends at `end` begins: names, dots and whole (...) or [...] parts.
   function startOf(code, end) {
     let i = end;
@@ -58,9 +63,11 @@
   function findRisk({ code, warning }, { host, undoable }) {
     if (warning?.trim()) return warning.trim();
     if (HIDDEN_CALL.test(code.replace(REGEX, ' '))) return 'This step calls something that cannot be checked beforehand.';
+    if (WEB.test(code)) return 'This step contacts a web site. Text from this file could be sent there.';
+    if (undoable && host === 'Word' && SWITCHES_TRACKING.test(code)) return 'This step switches Track Changes, so its edits may not become suggestions.';
     if (undoable && host === 'Word') return NOT_TRACKED.test(code) ? 'This step does something that Track Changes cannot undo.' : null;
     if (undoable && host === 'PowerPoint') return deletesSlide(code) ? 'This step deletes a slide.' : null;
-    return DELETES.test(code) ? 'This step deletes or clears something.' : null;
+    return DELETES.test(code) || REPLACES_ALL.test(code) ? 'This step deletes or clears something.' : null;
   }
 
   globalThis.risk = { findRisk };

@@ -241,7 +241,7 @@ test('the pane asks Office for the address each time, because it changes with "S
   await pane.ev("window.now = 'https://x/b.docx'");
   await said('two', 2);
   assert.deepEqual(asked, [['one', undefined, false], ['two', ID, true]]);
-  const saved = (url) => pane.ev(`post('/api/saved-chat', { file: '${url}' }).then((r) => r.json()).then((c) => c.entries.filter((e) => e.kind === 'user').map((e) => e.text))`);
+  const saved = (url) => pane.ev(`savedChat('${url}').then((c) => c.entries.filter((e) => e.kind === 'user').map((e) => e.text))`);
   assert.deepEqual([await saved('https://x/a.docx'), await saved('https://x/b.docx')], [['one'], ['one', 'two']]);
 });
 
@@ -256,7 +256,7 @@ test('a slow answer from Office after "Save as" does not mix two files', { ...op
   });
   t.after(() => pane.close());
   const said = async (text, n) => { await pane.say(text); await pane.until(`document.querySelectorAll('.bot').length === ${n}`); await pane.idle(); };
-  const saved = (url) => pane.ev(`post('/api/saved-chat', { file: '${url}' }).then((r) => r.json()).then((c) => c && c.entries.filter((e) => e.kind === 'user').map((e) => e.text))`);
+  const saved = (url) => pane.ev(`savedChat('${url}').then((c) => c && c.entries.filter((e) => e.kind === 'user').map((e) => e.text))`);
   await said('one in a', 1);
   await pane.ev("window.now = 'https://x/b.docx'");
   await said('two in b', 2);
@@ -264,7 +264,7 @@ test('a slow answer from Office after "Save as" does not mix two files', { ...op
   await said('three in b', 3);
   assert.deepEqual([await saved('https://x/a.docx'), await saved('https://x/b.docx')], [['one in a'], ['one in a', 'two in b', 'three in b']]);
   await pane.ev("document.getElementById('new').click()");
-  await pane.until("post('/api/saved-chat', { file: 'https://x/b.docx' }).then((r) => r.json()).then((c) => c === null)");
+  await pane.until("savedChat('https://x/b.docx').then((c) => c === null)");
   assert.deepEqual(await saved('https://x/a.docx'), ['one in a'], 'the + in b leaves the chat of a alone');
 });
 
@@ -282,7 +282,7 @@ test('a reopened pane shows the chat of this file and goes on with it', options,
   });
   t.after(() => pane.close());
   const said = async (text, n) => { await pane.say(text); await pane.until(`document.querySelectorAll('.bot').length === ${n}`); await pane.idle(); };
-  await pane.ev("attach([new File(['x'], 'notes.txt')])");
+  await pane.ev("dropFiles([new File(['x'], 'notes.txt')])");
   await pane.until("document.querySelector('#files .file')");
   await said('first', 1);
   const before = await pane.log();
@@ -305,7 +305,7 @@ test('a reopened pane shows the chat of this file and goes on with it', options,
   assert.doesNotMatch(await pane.log(), /Note from the pane/);
 
   await pane.ev("document.getElementById('new').click()");
-  await pane.until(`post('/api/saved-chat', { file: '${DECK}' }).then((r) => r.json()).then((c) => c === null)`);
+  await pane.until(`savedChat('${DECK}').then((c) => c === null)`);
   await pane.reload();
   assert.equal(await pane.ev("document.getElementById('welcome').hidden"), false);
   await said('fresh', 1);

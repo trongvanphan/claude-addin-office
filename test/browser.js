@@ -46,6 +46,9 @@ export async function openPane({ url, run, host = 'PowerPoint', files = [], vers
   const office = `${fake}
     window.Office = { onReady: (f) => addEventListener('load', () => f({ host: ${JSON.stringify(host)} })) };
     window.deck = fakePowerPoint({ loadAsync: (...a) => window.JSZip.loadAsync(...a) }, ${JSON.stringify(files)}, { version: ${version} });
+    // For tests: what a user or the pane does, without the pane's own functions, which nothing outside can reach.
+    window.dropFiles = (files) => { const dataTransfer = new DataTransfer(); for (const f of files) dataTransfer.items.add(f); document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true })); };
+    window.savedChat = (file) => fetch('/api/saved-chat', { method: 'POST', body: JSON.stringify({ file }), headers: { 'Content-Type': 'application/json', 'X-Pane-Token': document.querySelector('meta[name=pane-token]').content } }).then((r) => r.json());
     ${render ? `const waitingFor = new Map();
     window.drawn = (id, picture) => { waitingFor.get(id)(picture); waitingFor.delete(id); };
     deck.render = (file) => new Promise((done) => { const id = Math.random(); waitingFor.set(id, done); renderSlide(JSON.stringify({ id, file })); });` : ''}

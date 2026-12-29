@@ -154,7 +154,7 @@ Menu dưới ô nhập quyết định khi nào Claude phải chờ bạn:
 
 | Lựa chọn | Điều xảy ra |
 |---|---|
-| **Ask before risky steps** (mặc định) | Bước đọc và sửa bình thường tự chạy. Claude chỉ hỏi trước khi xoá hoặc thay một lượng lớn nội dung |
+| **Ask before risky steps** (mặc định) | Bước đọc và sửa bình thường tự chạy. Claude chỉ hỏi trước khi xoá, thay một lượng lớn nội dung, bật tắt **Track changes** hoặc kết nối tới một trang web |
 | **Ask before every step** | Bước nào cũng hỏi, kể cả bước đọc. Hợp với file quan trọng hoặc file người khác gửi |
 | **Never ask** | Mọi bước tự chạy |
 
@@ -204,7 +204,8 @@ Nút **Track changes** dưới ô nhập được bật sẵn. Khi đó mọi ch
 
 - Chỉ hoàn tác được yêu cầu sửa slide gần nhất. Nút mất đi khi có yêu cầu mới sửa slide, khi bạn mở chat mới hoặc đóng khung chat.
 - Phần bạn tự sửa trên chính các slide đó sau yêu cầu cũng mất theo. Slide bạn tự thêm thì vẫn còn, trừ khi bạn thêm đúng lúc Claude cũng đang thêm slide.
-- Comment và vài thứ đi kèm trên slide được trả lại có thể bị mất, vì PowerPoint đặt lại một bản sao.
+- **Comment trên slide được trả lại sẽ bị mất,** vì bản sao mà PowerPoint đặt lại không có comment. Đối tượng nhúng, như bảng Excel hoặc biểu đồ think-cell, cũng có thể mất. Nếu slide có những thứ này, hãy quay lại bằng lịch sử phiên bản của file thay vì bấm nút, hoặc lưu một bản sao trước khi làm.
+- Chỉ những slide Claude khai trước mỗi bước mới được sao lưu. Sau khi trả lại, khung chat ghi số các slide đã trả, ví dụ `Slides restored: 2, 5.` Nếu có slide khác cũng bị đổi, hãy dùng Undo hoặc lịch sử phiên bản của file.
 - Nếu PowerPoint không sao lưu được một slide, khung chat sẽ hỏi bạn trước khi Claude xoá gì trên slide đó, và báo khi slide đó không trả lại được.
 - Cần PowerPoint bản mới hoặc PowerPoint trên web.
 
@@ -225,7 +226,7 @@ Bạn chỉ cần tả nội dung, hoặc bảo Claude biến phần chữ trên
 
 Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa được chữ, màu và vị trí. Mũi tên được gắn vào ô, để khi bạn kéo ô thì mũi tên đi theo.
 
-- Khi vẽ lên slide có sẵn, Claude thay slide đó bằng một bản sao có sơ đồ rồi xoá bản gốc. **Comment trên slide đó có thể bị mất.** Nếu cần giữ, hãy yêu cầu vẽ ở slide mới.
+- Khi vẽ lên slide có sẵn, Claude thay slide đó bằng một bản sao có sơ đồ rồi xoá bản gốc. **Comment trên slide đó sẽ bị mất.** Nếu cần giữ, hãy yêu cầu vẽ ở slide mới.
 - Vẽ lên slide có sẵn cần PowerPoint bản mới hoặc PowerPoint trên web. Bản cũ hơn vẫn thêm được slide mới có sơ đồ.
 
 ### Ví dụ để thử
@@ -262,7 +263,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 - **Lịch sử chat nằm trên máy bạn** và có thể chứa nội dung tài liệu. Các cuộc chat hiện trong khung, của 200 file gần nhất, nằm trong `~/Library/Application Support/claude-office`. Bấm **+** để xoá cuộc chat của file đang mở. Claude Code giữ một bản riêng trong `~/.claude/projects`.
 - **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Ngoài file bạn đính kèm, nó không đọc được file khác. Nó cũng không chạy được lệnh và không dùng được connector.
 - **Đừng dùng trên máy Mac có nhiều người dùng chung.** Khi server đang chạy, tài khoản khác trên cùng máy có thể truy cập và dùng gói Claude của bạn. Máy khác thì không vào được.
-- **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy chọn **Ask before every step**.
+- **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm lừa AI sửa bậy hoặc gửi nội dung ra một trang web. Khung chat chặn các cách thường gặp nhưng không chặn được mọi cách. Hãy chọn **Ask before every step** và bấm Skip ở bước nào bạn thấy lạ.
 
 ## 9. Xử lý lỗi
 

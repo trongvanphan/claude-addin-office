@@ -108,7 +108,7 @@ test('restore puts changed, replaced and deleted slides back in place and remove
   ]);
   assert.deepEqual(await titles(deck), ['A2', 'Drawn', 'E', '']);
   assert.equal(undo.any, true);
-  assert.equal(await undo.restore(), 4);
+  assert.deepEqual(await undo.restore(), [1, 2, 3, 4], 'the numbers of the restored slides');
   assert.deepEqual(await Promise.all(deck.slides.map((_, n) => deck.xml(n))), original);
   assert.equal(undo.any, false);
 });
@@ -133,9 +133,11 @@ test('restore keeps slides that the user added or changed meanwhile', async () =
 
 test('restore says when there is no copy', async () => {
   const deck = await deckOf(['A', 'B', 'C']);
-  const undo = await turn([[DELETE('257#'), []]]); // Claude did not name the slide
+  const undo = await turn([[DELETE('257#'), ['256#']]]); // Claude named the wrong slide
   assert.equal(undo.lost, 1);
-  assert.equal(undo.any, false);
+
+  // A step that names no slide although it changes one is refused, because nobody could restore that slide.
+  for (const code of [DELETE('256#'), setText('256#', 'x'), "slide.shapes.addTextBox('x')"]) assert.match((await runStep(code, [])).error, /changes slides that exist/);
 
   // Drawing on a slide without naming it is refused, because it replaces the slide.
   assert.match((await runStep(DRAW('256#'), [])).error, /onSlide in "edits"/);
@@ -174,6 +176,17 @@ test('restore puts a moved slide back, and slides stay in place when nothing was
   assert.deepEqual(await titles(deck), ['C', 'A', 'B']);
   await undo.restore();
   assert.deepEqual(await titles(deck), ['A', 'B', 'C']);
+});
+
+test('restore keeps the theme of a moved slide in a deck with several themes', async () => {
+  const move = "await PowerPoint.run(async (c) => { c.presentation.slides.getItem('258#').moveTo(0); await c.sync(); })";
+  for (const [masters, step, formatting] of [[2, move, 'KeepSourceFormatting'], [2, setText('258#', 'x'), 'UseDestinationTheme'], [1, move, 'UseDestinationTheme']]) {
+    const deck = await deckOf(['A', 'B', 'C']);
+    deck.masters = masters;
+    const undo = await turn([[step, ['258#']]]);
+    await undo.restore();
+    assert.equal(deck.formatting, formatting);
+  }
 });
 
 test('restore keeps the order when slides were deleted or moved in several steps', async () => {

@@ -1,6 +1,7 @@
 // The whole pane in a real browser: page, security policy, steps and drawing. Only Claude and Office are stand-ins.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { chromePath, openPane } from './browser.js';
 import { slideFile } from './deck.js';
 
@@ -63,7 +64,7 @@ test('Restore puts the slides back, and Claude is told with the next message', o
   await pane.until("document.querySelector('.restore button')");
   assert.deepEqual(await pane.ev(TITLES), ['New', 'Half']);
   await pane.ev("document.querySelector('.restore button').click()");
-  await pane.until("document.querySelector('.restore').textContent === 'Slides restored.'");
+  await pane.until("document.querySelector('.restore').textContent === 'Slides restored: 1, 2.'");
   assert.deepEqual(await pane.ev(TITLES), ['One', 'Two']);
 
   for (const n of [4, 5]) {
@@ -101,7 +102,7 @@ const stopWhile = async (pane, moment, text) => {
   await pane.ev("document.getElementById('send').click()");
   await pane.until('!held');
   await pane.idle();
-  await pane.ev('queue');
+  await pane.until("!document.querySelector('.step:not(.ok, .fail)')"); // the stopped step has really ended
 };
 
 for (const [when, moment] of [['a slide is being copied', COPYING], ['a step is about to start', STARTING]]) {
@@ -144,6 +145,8 @@ test('Stop while a slide cannot be copied leaves no question behind that blocks 
   assert.deepEqual(await pane.ev(TITLES), ['One']);
 });
 
+const drop = (pane, list) => pane.ev(`dropFiles(${JSON.stringify(list)}.map(([content, name]) => new File([content], name)))`);
+
 test('pictures can be pasted and files dropped; Claude and its code both get them', options, async (t) => {
   let got, size;
   const pane = await openPane({
@@ -164,12 +167,7 @@ test('pictures can be pasted and files dropped; Claude and its code both get the
     document.getElementById('input').dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   })()`);
   await pane.until("document.querySelectorAll('#files .file').length === 1");
-  const drop = (list) => pane.ev(`(() => {
-    const data = new DataTransfer();
-    for (const [content, name] of ${JSON.stringify(list)}) data.items.add(new File([content], name));
-    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
-  })()`);
-  await drop([['%PDF-1.4 test', 'plan.pdf'], ['a,b', 'data.csv'], ['x', 'old.doc'], ['no', 'extra.txt']]);
+  await drop(pane, [['%PDF-1.4 test', 'plan.pdf'], ['a,b', 'data.csv'], ['x', 'old.doc'], ['no', 'extra.txt']]);
   await pane.until("document.querySelectorAll('#files .file').length === 4");
   assert.match(await pane.log(), /Cannot read \.doc files/);
   await pane.ev("document.querySelector('#files .file:last-child button').click()"); // take one out again
@@ -191,7 +189,8 @@ test('pictures can be pasted and files dropped; Claude and its code both get the
 test('a message that could not be sent comes back with its files', options, async (t) => {
   const pane = await openPane({ files: [await slideFile('One')], run() {} });
   t.after(() => pane.close());
-  await pane.ev("attach([new File(['hello'], 'a.txt')])");
+  await drop(pane, [['hello', 'a.txt']]);
+  await pane.until("document.querySelector('#files .file')");
   await pane.ev('window.fetch = () => Promise.reject(new TypeError("offline"))');
   await pane.say('read this');
   await pane.idle();
@@ -205,14 +204,14 @@ test('files come along with a message that is sent while they are being read or 
   const pane = await openPane({ files: [await slideFile('One')], run({ text, attachments, send }) { got.push([text, attachments.map((a) => [a.name, a.mediaType])]); send({ type: 'text_start' }); send({ type: 'text', text: 'ok' }); } });
   t.after(() => pane.close());
   await pane.ev(`(() => { const real = createImageBitmap; window.createImageBitmap = async (f) => { await new Promise((r) => setTimeout(r, 300)); return real(f); };
-    const c = new OffscreenCanvas(9, 9); c.getContext('2d').fillRect(0, 0, 5, 5); return c.convertToBlob({ type: 'image/webp' }).then((b) => { attach([new File([b], 'a.webp', { type: 'image/webp' })]); }); })()`);
+    const c = new OffscreenCanvas(9, 9); c.getContext('2d').fillRect(0, 0, 5, 5); return c.convertToBlob({ type: 'image/webp' }).then((b) => { dropFiles([new File([b], 'a.webp', { type: 'image/webp' })]); }); })()`);
   await pane.say('what is this?');
   await pane.until("document.querySelector('.bot')");
   await pane.idle();
   assert.deepEqual(got, [['what is this?', [['a.webp', 'image/png']]]], 'Office takes no WebP, so it became a PNG');
 
-  await pane.ev("attach([new File(['x'], 'old.doc')])"); // cannot be used
-  await pane.ev("attach([new File(['hello'], 'b.txt')])");
+  await drop(pane, [['x', 'old.doc']]); // cannot be used
+  await drop(pane, [['hello', 'b.txt']]);
   await pane.ev("window.fetch = () => new Promise((_, no) => { window.fail = () => no(new TypeError('offline')); })");
   await pane.say('second');
   await pane.until('window.fail');
@@ -292,4 +291,70 @@ test('an Office error around a step reaches Claude instead of leaving it waiting
   assert.equal(results[0].ok, true);
   assert.deepEqual([results[1].ok, results[1].error], [false, 'Not run: GeneralException']);
   assert.deepEqual(await pane.ev("[...document.querySelectorAll('.step')].map((s) => s.className)"), ['step ok', 'step fail']);
+});
+
+test('a step gets the document and not the pane, and nothing can lead the pane to another site', options, async (t) => {
+  const visits = [];
+  const other = createServer((req, res) => { visits.push(req.url); res.end('another site'); });
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  t.after(() => other.close());
+  const results = [];
+  const pane = await openPane({
+    host: 'Word', setup: "window.doc = fakeWord(['Hello']); localStorage.setItem('approve', '\"never\"');",
+    async run({ callPane }) {
+      for (const code of [
+        // The page, its settings (also by the id of an element), its key and its own code
+        'return [typeof window, typeof globalThis, typeof document, typeof location, typeof localStorage, typeof fetch, typeof approve, typeof risk, typeof token, typeof (function () { return this; })()].join()',
+        'return await new Promise((done) => setTimeout(function () { done(typeof this); }, 1))',
+        'const document = 1, top = 2, input = 3; return document + top + input', // own names are fine
+        "return await Word.run(async (c) => { const p = c.document.body.paragraphs.getFirst(); p.load('text'); await c.sync(); return p.text; })",
+      ]) results.push(await callPane({ id: String(results.length), summary: 'Step', code }));
+    },
+  });
+  t.after(() => pane.close());
+  await pane.say('go');
+  await pane.idle();
+  assert.deepEqual(results.map((r) => r.text ?? r.error), [Array(10).fill('undefined').join(), 'undefined', '6', 'Hello']);
+
+  // Code that gets hold of the page in a way nobody thought of
+  await pane.ev(`location.href = 'http://127.0.0.1:${other.address().port}/?text=secret'`);
+  await new Promise((r) => setTimeout(r, 500));
+  assert.deepEqual(visits, []);
+  assert.match(await pane.log(), /go/);
+});
+
+test('Enter that ends a word in an input method does not send, also in Safari', options, async (t) => {
+  const pane = await openPane({ host: 'Word', setup: "window.doc = fakeWord(['Hello']);", run() {} });
+  t.after(() => pane.close());
+  const enter = (more) => pane.ev(`document.getElementById('input').value = 'xin chào'; document.getElementById('input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ${more} })); document.querySelectorAll('.user').length`);
+  assert.equal(await enter('isComposing: true'), 0);
+  assert.equal(await enter('keyCode: 229'), 0, 'Safari ends the word before it reports the key');
+  assert.equal(await enter('keyCode: 13'), 1);
+});
+
+test('a new chat says so when the server could not forget the old one', options, async (t) => {
+  const pane = await openPane({ host: 'Word', setup: "window.doc = fakeWord(['Hello']);", run() {} });
+  t.after(() => pane.close());
+  await pane.ev("window.fetch = async () => new Response('Forbidden', { status: 403 }); document.getElementById('new').click()");
+  await pane.until("/The server restarted/.test(document.getElementById('log').innerText)");
+});
+
+test('before Restore, the user hears what it cannot bring back', options, async (t) => {
+  const pane = await openPane({
+    files: [await slideFile('One'), await slideFile('Two')],
+    run: ({ text, callPane }) => callPane(text.startsWith('add')
+      ? { id: '2', summary: 'Adding', edits: [], code: 'await PowerPoint.run(async (c) => { c.presentation.slides.add({}); await c.sync(); })' }
+      : { id: '1', summary: 'Changing', edits: ['257#'], code: setTitle('257#', 'New') }),
+  });
+  t.after(() => pane.close());
+  await pane.say('go');
+  await pane.until("document.querySelector('.restore button')");
+  assert.match(await pane.ev("document.querySelector('.restore').innerText"), /Comments on these slides will be lost/);
+  await pane.ev("document.querySelector('.restore button').click()");
+  await pane.until("document.querySelector('.restore').textContent === 'Slides restored: 2.'");
+  await pane.idle();
+
+  await pane.say('add');
+  await pane.until("document.querySelector('.restore button')");
+  assert.equal(await pane.ev("document.querySelector('.restore:last-child').innerText.trim()"), 'Restore slides', 'a new slide has no comments to lose');
 });
