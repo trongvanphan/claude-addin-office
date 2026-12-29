@@ -1,11 +1,8 @@
 import { mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { query, tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-
-// Empty folder, so no project files or CLAUDE.md leak into the conversation.
-const cwd = fileURLToPath(new URL('../workspace/', import.meta.url));
+import { workspace } from './home.js';
 
 const HOST_NOTES = {
   Excel: `Host: Excel. Start with Excel.run. Read context.workbook.getSelectedRange() when the user says "this" or "here".
@@ -111,7 +108,24 @@ async function* oneMessage(content) {
  * Runs one user turn. `send` pushes an event to the pane, `callPane` runs code there
  * and resolves to { ok, text?, note?, images?, error? }.
  */
-export async function runTurn({ host, apis, text, attachments, track, model, sessionId, abortController, send, callPane }) {
+/**
+ * Sends one message and reports everything that happens through `send`.
+ * `fork` goes on with a copy of the chat and leaves the original as it is.
+ * `earlier` is the chat so far in plain text, for when Claude's own copy of it is gone.
+ */
+export async function runTurn({ text, earlier, sessionId, fork, ...rest }) {
+  try {
+    await ask({ text, sessionId, fork, ...rest });
+  } catch (e) {
+    // Claude Code deletes chats that were not used for some weeks.
+    if (!sessionId || !/No conversation found/i.test(e.message)) throw e;
+    const note = earlier ? `[Note from the pane, not from the user: your memory of this chat is gone. This is what the user still sees of it.]\n${earlier}\n[End of the earlier chat. The new message follows.]\n\n` : '';
+    await ask({ text: note + text, ...rest });
+  }
+}
+
+async function ask({ host, apis, text, attachments, track, model, sessionId, fork, abortController, send, callPane, run = query }) {
+  const cwd = workspace(); // an empty folder, so no project files or CLAUDE.md leak into the conversation
   mkdirSync(cwd, { recursive: true });
 
   const office = createSdkMcpServer({
@@ -137,13 +151,14 @@ export async function runTurn({ host, apis, text, attachments, track, model, ses
     ],
   });
 
-  const stream = query({
+  const stream = run({
     prompt: attachments?.length ? oneMessage(userContent(text, attachments)) : text,
     options: {
       cwd,
       abortController,
       model,
       resume: sessionId,
+      forkSession: Boolean(sessionId && fork),
       systemPrompt: systemPrompt(host, apis, track),
       // Only our own tool: no shell, no files, no user settings, hooks or connectors.
       tools: [],
@@ -156,15 +171,21 @@ export async function runTurn({ host, apis, text, attachments, track, model, ses
     },
   });
 
-  for await (const m of stream) {
-    if (m.type === 'system' && m.subtype === 'init') {
-      send({ type: 'session', sessionId: m.session_id });
-    } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
-      const e = m.event;
-      if (e.type === 'content_block_start' && e.content_block.type === 'text') send({ type: 'text_start' });
-      if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') send({ type: 'text', text: e.delta.text });
-    } else if (m.type === 'result' && m.is_error) {
-      send({ type: 'error', message: m.result || m.errors?.join('\n') || m.subtype });
+  let problem;
+  try {
+    for await (const m of stream) {
+      if (m.type === 'system' && m.subtype === 'init') {
+        send({ type: 'session', sessionId: m.session_id });
+      } else if (m.type === 'stream_event' && !m.parent_tool_use_id) {
+        const e = m.event;
+        if (e.type === 'content_block_start' && e.content_block.type === 'text') send({ type: 'text_start' });
+        if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') send({ type: 'text', text: e.delta.text });
+      } else if (m.type === 'result' && m.is_error) {
+        problem = m.result || m.errors?.join('\n') || m.subtype;
+      }
     }
+  } catch (e) {
+    throw problem ? new Error(problem) : e; // after such a result the SDK throws too, with a longer text
   }
+  if (problem) throw new Error(problem);
 }

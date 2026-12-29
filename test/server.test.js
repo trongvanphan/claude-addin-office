@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { makeHandler } from '../src/server.js';
 
-async function start(run) {
+async function start(run, chats) {
   const server = createServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
-  server.on('request', makeHandler({ port, run }));
+  server.on('request', makeHandler({ port, run, chats }));
   const base = `http://127.0.0.1:${port}`;
   const html = await (await fetch(`${base}/`)).text();
   const token = html.match(/pane-token" content="([0-9a-f]{64})"/)[1];

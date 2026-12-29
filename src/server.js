@@ -1,9 +1,11 @@
 import { createServer } from 'node:https';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { extname } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runTurn } from './agent.js';
+import { makeHistory } from './history.js';
+import { workspace } from './home.js';
 
 export const PORT = 52391; // also written in manifest.xml
 const root = new URL('../', import.meta.url);
@@ -53,6 +55,13 @@ const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
+// The address of the open document. It only selects a saved chat and is never opened.
+function checkFile(file) {
+  if (file == null || file === '') return '';
+  if (typeof file !== 'string' || file.length > 5000) throw fail(400, 'Bad file');
+  return file;
+}
+
 // Rebuilds the list from known fields only, so nothing else can reach the request to Claude.
 function checkAttachments(list = []) {
   if (!Array.isArray(list) || list.length > 20) throw fail(400, 'Attach at most 20 files');
@@ -82,7 +91,8 @@ async function readJson(req) {
   }
 }
 
-export function makeHandler({ port = PORT, run = runTurn } = {}) {
+export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace(), 'chats') } = {}) {
+  const history = makeHistory(chats);
   // Other websites cannot read our page, so they cannot learn this and use the user's Claude account.
   const token = randomBytes(32).toString('hex');
   const pending = new Map(); // tool call id -> resolve
@@ -100,9 +110,14 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
     if (!HOSTS.has(b.host)) throw fail(400, 'Unknown host');
     if (b.model && !MODELS.has(b.model)) throw fail(400, 'Unknown model');
     if (b.sessionId && !UUID.test(b.sessionId)) throw fail(400, 'Bad session');
+    if (b.news && typeof b.news !== 'string') throw fail(400, 'Bad news');
+    const record = history.record({ file: checkFile(b.file), sessionId: b.sessionId, text: b.text, files: attachments.map((a) => a.name) });
 
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-    const send = (e) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(e) + '\n'); };
+    const send = (e) => {
+      record.add(e);
+      if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(e) + '\n');
+    };
     // Web views drop a connection that stays silent for about a minute.
     const ping = setInterval(() => send({ type: 'ping' }), 15000);
     const abortController = new AbortController();
@@ -110,12 +125,12 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
     const release = () => {
       for (const id of mine) pending.get(id)?.({ ok: false, error: 'Stopped by the user' });
     };
-    res.on('close', () => { abortController.abort(); release(); });
+    res.on('close', () => { abortController.abort(); record.end({ stopped: true }); release(); });
 
     const callPane = (call) => new Promise((resolve) => {
       if (abortController.signal.aborted) return resolve({ ok: false, error: 'Stopped by the user' });
       mine.add(call.id);
-      pending.set(call.id, (r) => { pending.delete(call.id); mine.delete(call.id); resolve(r); });
+      pending.set(call.id, (r) => { pending.delete(call.id); mine.delete(call.id); record.result(call.id, r.ok); resolve(r); });
       send({ type: 'tool', ...call });
     });
 
@@ -123,7 +138,9 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
       await run({
         host: b.host,
         apis: String(b.apis || 'unknown').slice(0, 500),
-        text: b.text,
+        text: b.news ? `${b.text}\n\n${b.news}` : b.text,
+        earlier: record.earlier,
+        fork: record.fork,
         attachments,
         track: b.track === true,
         model: b.model || undefined,
@@ -137,6 +154,7 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
       }
     } finally {
       clearInterval(ping);
+      record.end();
       send({ type: 'done' });
       res.end();
     }
@@ -152,15 +170,28 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
     res.writeHead(204).end();
   }
 
+  async function savedChat(req, res) {
+    const chat = history.load(checkFile((await readJson(req)).file));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(chat));
+  }
+
+  async function forget(req, res) {
+    const file = checkFile((await readJson(req)).file);
+    if (file) history.forget(file);
+    res.writeHead(204).end();
+  }
+
+  const API = { '/api/chat': chat, '/api/tool-result': toolResult, '/api/saved-chat': savedChat, '/api/forget': forget };
+
   return async (req, res) => {
     try {
       // Blocks DNS rebinding: a hostile domain pointed at 127.0.0.1 still sends its own name.
       if (!okHosts.has(req.headers.host)) throw fail(403, 'Forbidden');
       const path = req.url.split('?')[0];
 
-      if (req.method === 'POST' && (path === '/api/chat' || path === '/api/tool-result')) {
+      if (req.method === 'POST' && Object.hasOwn(API, path)) {
         if (!authorised(req)) throw fail(403, 'Forbidden');
-        return await (path === '/api/chat' ? chat : toolResult)(req, res);
+        return await API[path](req, res);
       }
       const file = Object.hasOwn(FILES, path) ? FILES[path] : null;
       if (req.method !== 'GET' || !file) throw fail(404, 'Not found');
