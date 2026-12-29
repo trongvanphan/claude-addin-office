@@ -14,6 +14,7 @@ const FILES = {
   '/': 'public/index.html',
   '/index.html': 'public/index.html',
   '/app.js': 'public/app.js',
+  '/risk.js': 'public/risk.js',
   '/runner.js': 'public/runner.js',
   '/slides.js': 'public/slides.js',
   '/tracking.js': 'public/tracking.js',

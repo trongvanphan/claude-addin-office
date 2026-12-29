@@ -135,6 +135,8 @@
     }
   }
 
+  const canUndo = () => supports('1.8');
+
   /**
    * Remembers how slides were before Claude changed them, for one user request.
    * Call before() and after() around every step that changes slides.
@@ -146,7 +148,7 @@
     let start = [], adds = false, moved = false;
 
     return {
-      get any() { return supports('1.8') && saved.size + added.size > 0; },
+      get any() { return canUndo() && saved.size + added.size > 0; },
       get lost() { return lost.size; },
 
       /** Throws when the step must not run. */
@@ -156,7 +158,7 @@
         if (unknown.length) throw new Error(`there is no slide with id ${unknown.join(', ')} in "edits". Read the slides again and use their exact ids.`);
         // A step without such a call adds nothing, so a slide that appears meanwhile is the user's.
         adds = /drawDiagram|insertSlidesFromBase64|\.add\(/.test(code);
-        if (!supports('1.8')) return;
+        if (!canUndo()) return;
         let late = false;
         const need = [...new Set(edits)].filter((id) => !saved.has(id) && !added.has(id));
         try {
@@ -216,5 +218,5 @@
     };
   }
 
-  globalThis.slideTools = { read, ids, look, findProblems, makeUndo };
+  globalThis.slideTools = { read, ids, look, findProblems, makeUndo, canUndo };
 })();

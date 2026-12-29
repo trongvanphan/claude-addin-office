@@ -116,18 +116,19 @@ Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắ
 
 ## 5. Làm quen giao diện
 
-![Khung chat với các phần được đánh số từ 1 đến 6](docs/images/tour.png)
+![Khung chat với các phần được đánh số từ 1 đến 7](docs/images/tour.png)
 
 | Số | Phần | Dùng để |
 |---|---|---|
 | 1 | Gợi ý | Bấm để chạy ngay một việc thường gặp. Gợi ý thay đổi theo app |
 | 2 | Ô nhập | Gõ yêu cầu. `Enter` để gửi, `Shift + Enter` để xuống dòng |
 | 3 | Dấu **+** | Bắt đầu chat mới. Claude sẽ quên cuộc chat cũ |
-| 4 | Model | Chọn Opus, Sonnet hoặc Haiku. **Default** dùng model mặc định của tài khoản |
-| 5 | **Approve steps** | Bật lên thì mỗi bước phải chờ bạn duyệt |
-| 6 | Gửi / Dừng | Khi Claude đang làm, nút này thành ô vuông để dừng |
+| 4 | Kẹp giấy | [Đính kèm file và hình](#đính-kèm-file-và-hình) |
+| 5 | Model | Chọn Opus, Sonnet hoặc Haiku. **Default** dùng model mặc định của tài khoản |
+| 6 | Khi nào hỏi | Claude có phải chờ bạn duyệt không, xem [Duyệt các bước](#duyệt-các-bước) |
+| 7 | Gửi / Dừng | Khi Claude đang làm, nút này thành ô vuông để dừng |
 
-Biểu tượng kẹp giấy dùng để [đính kèm file](#đính-kèm-file-và-hình). Riêng Word có thêm nút [**Track changes**](#duyệt-thay-đổi-trong-word).
+Riêng Word có thêm nút [**Track changes**](#duyệt-thay-đổi-trong-word).
 
 Khung chat và phần cài đặt dùng tiếng Anh, nhưng bạn cứ nhắn tiếng Việt, Claude sẽ trả lời tiếng Việt.
 
@@ -135,7 +136,7 @@ Khung chat và phần cài đặt dùng tiếng Anh, nhưng bạn cứ nhắn ti
 
 ### Gửi yêu cầu và theo dõi
 
-![Trái: Claude đang làm việc. Phải: một bước đang chờ duyệt với nút Allow và Skip](docs/images/steps.png)
+![Trái: Claude đang làm việc. Phải: Claude hỏi trước khi xoá một cột, có nút Allow và Skip](docs/images/steps.png)
 
 *Trái: Claude đang làm việc. Phải: một bước đang chờ bạn duyệt.*
 
@@ -143,20 +144,25 @@ Bấm vào một bước để xem code của nó. Dấu **✓** là xong. Dấu
 
 Mỗi bước có tối đa 180 giây. Quá thời gian, bước bị dừng và Claude thử lại với phần việc nhỏ hơn.
 
-### Duyệt từng bước
+### Duyệt các bước
 
-Bật **Approve steps** khi làm với file quan trọng hoặc file người khác gửi.
+Menu dưới ô nhập quyết định khi nào Claude phải chờ bạn:
 
-Khi đó khung chat trông như hình bên phải ở trên:
+| Lựa chọn | Điều xảy ra |
+|---|---|
+| **Ask before risky steps** (mặc định) | Bước đọc và sửa bình thường tự chạy. Claude chỉ hỏi trước khi xoá hoặc thay một lượng lớn nội dung |
+| **Ask before every step** | Bước nào cũng hỏi, kể cả bước đọc. Hợp với file quan trọng hoặc file người khác gửi |
+| **Never ask** | Mọi bước tự chạy |
 
-- **Allow:** cho bước này chạy.
-- **Skip:** bỏ qua. Claude sẽ hỏi bạn muốn làm thế nào.
+Câu hỏi trông như hình bên phải ở trên. **Allow** là cho chạy. **Skip** là bỏ qua, rồi Claude sẽ hỏi bạn muốn làm thế nào. Bấm vào tên bước để xem code.
 
-Ngay cả bước chỉ đọc cũng cần duyệt, vì Claude phải đọc thì mới sửa đúng.
+Claude hỏi ít hơn với những thay đổi dễ lấy lại: xoá chữ trong Word khi đang bật **Track changes**, hoặc xoá một hình trên slide có thể khôi phục. Xoá cả slide thì luôn hỏi.
+
+Phần kiểm tra này dựa vào điều Claude tự khai và code của bước đó. Nó có thể bỏ sót, nên đừng trông cậy hoàn toàn với file bạn không thể để mất.
 
 ### Xem kết quả
 
-![Claude báo đã thêm dòng tổng bằng công thức SUM](docs/images/result.png)
+![Trái: Claude báo đã thêm dòng tổng trong Excel. Phải: Claude liệt kê các gợi ý sửa trong Word](docs/images/result.png)
 
 Claude nói rõ đã sửa gì và ở đâu. Trong PowerPoint, Claude còn nhận ảnh chụp từng slide vừa sửa, tối đa 4 ảnh mỗi bước, kèm danh sách hình đè lên nhau hoặc lọt ra ngoài slide. Nhờ đó nó tự sửa lỗi của mình trước khi trả lời. Tính năng này cần PowerPoint bản mới hoặc PowerPoint trên web.
 
@@ -250,7 +256,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 - **Phần Claude đọc và mọi file bạn đính kèm sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
 - **Lịch sử chat nằm trên máy bạn**, trong `~/.claude/projects`, và có thể chứa nội dung tài liệu.
 - **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Ngoài file bạn đính kèm, nó không đọc được file khác. Nó cũng không chạy được lệnh và không dùng được connector.
-- **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy bật **Approve steps**.
+- **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy chọn **Ask before every step**.
 
 ## 9. Xử lý lỗi
 
@@ -323,4 +329,4 @@ Sau đó mở lại khung chat. Nếu dùng Office trên web và bản mới đ�
 | **Server** | Chương trình chạy nền trên máy bạn, nối khung chat với Claude |
 | **Terminal** | App trên Mac để gõ lệnh |
 
-Ảnh khung chat được chụp với tài liệu mẫu, nên câu trả lời của bạn có thể khác.
+Ảnh minh hoạ dùng yêu cầu và câu trả lời mẫu, nên của bạn sẽ khác.

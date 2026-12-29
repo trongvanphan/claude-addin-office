@@ -79,9 +79,10 @@ const loadScript = (src) => new Promise((resolve, reject) => {
   document.head.append(s);
 });
 
-function askUser(step, signal) {
+function askUser(step, signal, why) {
   return new Promise((resolve) => {
     const row = make('div', 'ask');
+    if (why) row.append(make('p', '', why));
     const finish = (yes) => { row.remove(); resolve(yes); };
     for (const [label, yes] of [['Allow', true], ['Skip', false]]) {
       const b = make('button', '', label);
@@ -90,8 +91,8 @@ function askUser(step, signal) {
       row.append(b);
     }
     signal.addEventListener('abort', () => finish(false), { once: true });
-    step.append(row);
-    step.open = true;
+    step.after(row);
+    step.open = !why; // a reason in plain words comes first; the code is one click away
     row.scrollIntoView({ block: 'nearest' });
   });
 }
@@ -157,8 +158,12 @@ async function handleTool(e, signal, list, { undo, tracker }) {
   keepScroll(() => list.append(item));
 
   let result;
-  if ($('ask').checked && !(await askUser(step, signal))) {
-    result = { ok: false, error: 'The user declined this step. Ask what they want instead.' };
+  const mode = $('approve').value;
+  // Tracked edits in Word and slides with a saved copy can be taken back.
+  const undoable = Boolean(tracker || (undo && slideTools.canUndo() && !undo.lost));
+  const why = mode === 'never' ? null : risk.findRisk(e, { host, undoable });
+  if ((mode === 'all' || why) && !(await askUser(step, signal, why))) {
+    result = { ok: false, error: 'The user declined this step. Do not try it another way. Ask what they want instead.' };
   } else if (!signal.aborted) {
     const changes = undo && e.edits;
     let noted;
@@ -374,8 +379,10 @@ $('new').addEventListener('click', () => {
   input.focus();
 });
 
+// Before there were three choices, "ask" was on or off.
+try { if (localStorage.getItem('ask') === 'true' && !localStorage.getItem('approve')) localStorage.setItem('approve', '"all"'); } catch { /* no storage */ }
 // Remember the settings. Some browsers block storage inside Office on the web.
-for (const [id, prop] of [['model', 'value'], ['ask', 'checked'], ['track', 'checked']]) {
+for (const [id, prop] of [['model', 'value'], ['approve', 'value'], ['track', 'checked']]) {
   try {
     const saved = JSON.parse(localStorage.getItem(id));
     if (saved !== null) $(id)[prop] = saved;

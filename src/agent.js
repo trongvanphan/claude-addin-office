@@ -37,6 +37,13 @@ Under your answer the user sees a "Restore slides" button that puts back every s
 To look at any other slide: slide.getImageAsBase64({ width: 960 }), then return { image: result.value }.`,
 };
 
+// The user is asked before a step that carries a warning, so it has to be rare and precise.
+const warn = (when) => `Only if this step ${when}: one short sentence, in the user's language, that says exactly what will be lost or replaced. The user must then approve the step. Leave it out for every other step.`;
+const WARNING = {
+  Excel: warn('deletes or clears existing data, or overwrites cells that already hold something the user did not ask to replace'),
+  Word: warn('deletes or replaces more than about a page of existing text, or accepts or rejects tracked changes'),
+  PowerPoint: warn('deletes slides, or changes more than about 5 slides at once'),
+};
 const PICTURE_NOTES = {
   Excel: 'Place one with worksheet.shapes.addImage(attachments[0].base64), then set left, top, width and height.',
   Word: "Place one with range.insertInlinePictureFromBase64(attachments[0].base64, 'Replace'), then set its width and height in points.",
@@ -117,6 +124,7 @@ export async function runTurn({ host, apis, text, attachments, track, model, ses
         {
           summary: z.string().describe('What this step does, a few words, in the user\'s language'),
           code: z.string().describe('JavaScript async function body'),
+          warning: z.string().optional().describe(WARNING[host]),
           ...(host === 'PowerPoint' && {
             edits: z.array(z.string()).optional().describe('Ids of every slide this step changes, moves or deletes. [] if it only adds slides. Leave out if it only reads.'),
           }),
@@ -124,7 +132,7 @@ export async function runTurn({ host, apis, text, attachments, track, model, ses
             edits: z.boolean().describe('True if this step changes the document, false if it only reads.'),
           }),
         },
-        async ({ summary, code, edits }) => toolContent(await callPane({ id: randomUUID(), summary, code, edits })),
+        async (step) => toolContent(await callPane({ id: randomUUID(), ...step })),
       ),
     ],
   });
