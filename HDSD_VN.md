@@ -127,6 +127,8 @@ Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắ
 | 5 | **Approve steps** | Bật lên thì mỗi bước phải chờ bạn duyệt |
 | 6 | Gửi / Dừng | Khi Claude đang làm, nút này thành ô vuông để dừng |
 
+Biểu tượng kẹp giấy dùng để [đính kèm file](#đính-kèm-file-và-hình). Riêng Word có thêm nút [**Track changes**](#duyệt-thay-đổi-trong-word).
+
 Khung chat và phần cài đặt dùng tiếng Anh, nhưng bạn cứ nhắn tiếng Việt, Claude sẽ trả lời tiếng Việt.
 
 ## 6. Cách dùng
@@ -175,6 +177,15 @@ Bấm biểu tượng kẹp giấy, kéo thả file vào khung chat, hoặc dán
 
 Mỗi tin nhắn kèm được tối đa 20 file, tổng cộng 20 MB. File đính kèm được gửi tới Anthropic cùng tin nhắn.
 
+### Duyệt thay đổi trong Word
+
+Nút **Track changes** dưới ô nhập được bật sẵn. Khi đó mọi chỗ Claude sửa hiện thành gợi ý đứng tên bạn, và bạn chấp nhận hoặc từ chối từng chỗ ở tab **Review** của Word.
+
+- Tài liệu trống thì được viết thẳng vào, không đánh dấu, vì bài mới mà đầy dấu sửa sẽ rất khó đọc.
+- Nếu bạn vốn đang bật theo dõi thay đổi thì thiết lập của bạn được giữ nguyên. Nếu không, Word trở lại bình thường sau mỗi bước, nên phần bạn tự gõ không bị đánh dấu.
+- Tắt nút này nếu muốn Claude sửa thẳng.
+- Nếu bạn đóng khung chat đúng lúc Claude đang sửa một tài liệu chưa từng lưu, chế độ theo dõi có thể vẫn còn bật. Hãy tắt nó ở tab **Review**.
+
 ### Hoàn tác
 
 **PowerPoint:** sau khi Claude sửa slide, nút **Restore slides** hiện ngay dưới câu trả lời. Bấm vào để trả các slide đó về như trước yêu cầu vừa rồi và gỡ những slide Claude đã thêm.
@@ -186,7 +197,7 @@ Mỗi tin nhắn kèm được tối đa 20 file, tổng cộng 20 MB. File đí
 - Comment và vài thứ đi kèm trên slide được trả lại có thể bị mất, vì PowerPoint đặt lại một bản sao.
 - Cần PowerPoint bản mới hoặc PowerPoint trên web.
 
-**Word và Excel:** nhấn `⌘ + Z`, nhấn nhiều lần nếu Claude đã chạy nhiều bước.
+**Word:** từ chối các gợi ý, xem [Duyệt thay đổi trong Word](#duyệt-thay-đổi-trong-word). **Excel:** nhấn `⌘ + Z`, nhấn nhiều lần nếu Claude đã chạy nhiều bước.
 
 ### Vẽ sơ đồ trong PowerPoint
 

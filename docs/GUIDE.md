@@ -126,6 +126,8 @@ If there is no **Upload My Add-in**, your organization may have turned it off. A
 | 5 | **Approve steps** | When on, every step waits for your approval |
 | 6 | Send / Stop | While Claude works, this becomes a square that stops it |
 
+The paperclip [attaches files](#attach-files-and-pictures). In Word there is also a [**Track changes**](#review-changes-in-word) option.
+
 You can write in any language. Claude replies in the same one.
 
 ## 6. Using it
@@ -174,6 +176,15 @@ Click the paperclip, drop files onto the pane, or paste a screenshot with `⌘ +
 
 One message can hold up to 20 files, 20 MB together. Attached files are sent to Anthropic with your message.
 
+### Review changes in Word
+
+**Track changes** under the message box is on by default. Claude's edits then show up as suggestions under your name, and you accept or reject each one on Word's **Review** tab.
+
+- An empty document is filled without marks, because a new text full of them is hard to read.
+- If you already track changes yourself, your setting stays as it is. Otherwise Word goes back to normal after each step, so your own typing is not tracked.
+- Turn the option off to let Claude edit directly.
+- If you close the pane while Claude is editing a document that was never saved, tracking can stay on. Turn it off on the **Review** tab.
+
 ### Undo a change
 
 **PowerPoint:** after a request that changed slides, a **Restore slides** button appears under the answer. It puts those slides back as they were before the request and removes the slides Claude added.
@@ -185,7 +196,7 @@ One message can hold up to 20 files, 20 MB together. Attached files are sent to 
 - Comments and similar extras on a restored slide may be lost, because PowerPoint puts back a copy.
 - It needs a recent PowerPoint or PowerPoint on the web.
 
-**Word and Excel:** press `⌘ + Z`, several times if Claude ran several steps.
+**Word:** reject the suggestions, see [Review changes in Word](#review-changes-in-word). **Excel:** press `⌘ + Z`, several times if Claude ran several steps.
 
 ### Draw diagrams in PowerPoint
 

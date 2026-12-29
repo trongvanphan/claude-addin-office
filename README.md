@@ -32,7 +32,7 @@ This is a personal project, not affiliated with Anthropic or Microsoft.
 
 - `src/server.js`: HTTPS server that listens on `127.0.0.1` only.
 - `src/agent.js`: the prompt, the `run_office_js` tool and the Agent SDK call.
-- `public/`: the chat pane. `runner.js` runs each step with a time limit, `files.js` reads attached files, `slides.js` reads slides and takes pictures of the changed ones, `diagram.js` lays out diagrams and writes them as slide XML.
+- `public/`: the chat pane. `runner.js` runs each step with a time limit, `files.js` reads attached files, `slides.js` reads slides and takes pictures of the changed ones, `tracking.js` turns on Track Changes in Word, `diagram.js` lays out diagrams and writes them as slide XML.
 - `scripts/setup.js`: creates the certificate and installs the manifest.
 - `npm test`: tests. The pane tests open the real pane in headless Chrome, with stand-ins for Claude and Office; they are skipped if Chrome is not installed.
 
