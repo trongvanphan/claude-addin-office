@@ -17,7 +17,7 @@ export const chromePath = [
 
 const fake = readFileSync(new URL('./fake-powerpoint.js', import.meta.url), 'utf8');
 
-export async function openPane({ run, host = 'PowerPoint', files = [], version = 10, setup = '', width = 340, height = 720, dark = false }) {
+export async function openPane({ run, host = 'PowerPoint', files = [], version = 10, setup = '', width = 340, height = 720, dark = false, render }) {
   const server = createServer();
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const { port } = server.address();
@@ -42,11 +42,18 @@ export async function openPane({ run, host = 'PowerPoint', files = [], version =
   const office = `${fake}
     window.Office = { onReady: (f) => addEventListener('load', () => f({ host: ${JSON.stringify(host)} })) };
     window.deck = fakePowerPoint({ loadAsync: (...a) => window.JSZip.loadAsync(...a) }, ${JSON.stringify(files)}, { version: ${version} });
+    ${render ? `const waitingFor = new Map();
+    window.drawn = (id, picture) => { waitingFor.get(id)(picture); waitingFor.delete(id); };
+    deck.render = (file) => new Promise((done) => { const id = Math.random(); waitingFor.set(id, done); renderSlide(JSON.stringify({ id, file })); });` : ''}
     ${setup}`;
   socket.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     if (m.id) return waiting.get(m.id)?.(m.result ?? { error: m.error });
     if (m.method === 'Fetch.requestPaused') cdp('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/javascript' }], body: Buffer.from(office).toString('base64') });
+    if (m.method === 'Runtime.bindingCalled') {
+      const { id, file } = JSON.parse(m.params.payload);
+      render(file).then((picture) => cdp('Runtime.evaluate', { expression: `drawn(${id}, ${JSON.stringify(picture)})` }));
+    }
     if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push(m.params.entry.text);
   };
@@ -64,6 +71,7 @@ export async function openPane({ run, host = 'PowerPoint', files = [], version =
   };
 
   await cdp('Runtime.enable');
+  if (render) await cdp('Runtime.addBinding', { name: 'renderSlide' }); // real pictures of slides, for runs with real Claude
   await cdp('Log.enable');
   await cdp('Page.enable');
   await cdp('Fetch.enable', { patterns: [{ urlPattern: '*appsforoffice*' }] });

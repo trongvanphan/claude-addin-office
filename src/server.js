@@ -15,6 +15,7 @@ const FILES = {
   '/index.html': 'public/index.html',
   '/app.js': 'public/app.js',
   '/runner.js': 'public/runner.js',
+  '/slides.js': 'public/slides.js',
   '/diagram.js': 'public/diagram.js',
   '/style.css': 'public/style.css',
   '/icon-16.png': 'public/icon-16.png',
@@ -123,7 +124,8 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
     const resolve = pending.get(b.id);
     if (!resolve) throw fail(404, 'No such call');
     const str = (v) => (typeof v === 'string' ? v : undefined);
-    resolve({ ok: b.ok === true, text: str(b.text), image: str(b.image), error: str(b.error) });
+    const images = Array.isArray(b.images) ? b.images.filter((v) => typeof v === 'string').slice(0, 10) : [];
+    resolve({ ok: b.ok === true, text: str(b.text), note: str(b.note), images, error: str(b.error) });
     res.writeHead(204).end();
   }
 

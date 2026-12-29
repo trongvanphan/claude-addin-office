@@ -32,7 +32,8 @@ For any diagram (process, architecture, org chart, timeline, before/after), use 
 - The diagram fills everything below the title. If other shapes stay there, pass the free part as area: { left, top, width, height } in points. Pass dark: true if the slide background is dark but the theme text is not light.
 - Labels are 1 to 4 words. Up to about 12 nodes stay readable; split bigger ones.
 Before designing, read existing slides for fonts, colours and margins and match them. Keep text inside its box and shapes from overlapping.
-If PowerPointApi 1.8 is available, check the result: slide.getImageAsBase64({ width: 960 }), then return { image: result.value }.`,
+Every step that changes slides must pass edits. You then get a picture of each changed slide and a list of possible problems. Look at every picture before you go on, like a designer would: text cut off or spilling out of its box, things that overlap or leave the slide, uneven spacing, poor contrast, leftovers from the old design. Fix what your change caused, at most two rounds, then tell the user about anything that is left. A listed problem that is a deliberate design needs no fix.
+To look at any other slide: slide.getImageAsBase64({ width: 960 }), then return { image: result.value }.`,
 };
 
 function systemPrompt(host, apis) {
@@ -56,9 +57,20 @@ ${HOST_NOTES[host]}
 API sets this Office version supports: ${apis}. Do not call anything newer. If a request needs a newer one, say so.`;
 }
 
+export function toolContent({ ok, text, note, images = [], error }) {
+  if (!ok) return { isError: true, content: [{ type: 'text', text: error || 'Failed' }] };
+  const words = [text, note].filter(Boolean).join('\n\n');
+  return {
+    content: [
+      ...(words || !images.length ? [{ type: 'text', text: words || 'undefined' }] : []),
+      ...images.map((data) => ({ type: 'image', data, mimeType: 'image/png' })),
+    ],
+  };
+}
+
 /**
  * Runs one user turn. `send` pushes an event to the pane, `callPane` runs code there
- * and resolves to { ok, text?, image?, error? }.
+ * and resolves to { ok, text?, note?, images?, error? }.
  */
 export async function runTurn({ host, apis, text, model, sessionId, abortController, send, callPane }) {
   mkdirSync(cwd, { recursive: true });
@@ -73,13 +85,11 @@ export async function runTurn({ host, apis, text, model, sessionId, abortControl
         {
           summary: z.string().describe('What this step does, a few words, in the user\'s language'),
           code: z.string().describe('JavaScript async function body'),
+          ...(host === 'PowerPoint' && {
+            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes or deletes. [] if it only adds slides. Leave out if it only reads.'),
+          }),
         },
-        async ({ summary, code }) => {
-          const r = await callPane({ id: randomUUID(), summary, code });
-          if (!r.ok) return { isError: true, content: [{ type: 'text', text: r.error || 'Failed' }] };
-          if (r.image) return { content: [{ type: 'image', data: r.image, mimeType: 'image/png' }] };
-          return { content: [{ type: 'text', text: r.text || 'undefined' }] };
-        },
+        async ({ summary, code, edits }) => toolContent(await callPane({ id: randomUUID(), summary, code, edits })),
       ),
     ],
   });

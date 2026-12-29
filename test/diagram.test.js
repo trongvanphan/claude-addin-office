@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import '../public/diagram.js';
+import '../public/slides.js';
 import '../public/runner.js';
-import './fake-powerpoint.js';
+import { deckOf, runStep } from './deck.js';
 
 const { layout, toXml } = globalThis.diagram;
 const area = { left: 36, top: 100, width: 888, height: 410 };
@@ -142,21 +142,7 @@ test('XML: arrows are attached to boxes, ids are unique and text is escaped', ()
 });
 
 // ---------- Into a deck ----------
-const require = createRequire(import.meta.url);
-globalThis.JSZip = require('jszip');
-globalThis.PptxGenJS = require('pptxgenjs');
-
-async function deckOf(titles, options) {
-  const files = [];
-  for (const title of titles) {
-    const p = new globalThis.PptxGenJS();
-    p.layout = 'LAYOUT_WIDE';
-    p.addSlide().addText(title, { x: 0.5, y: 0.4, w: 12, h: 0.8 });
-    files.push(await p.write({ outputType: 'base64' }));
-  }
-  return globalThis.fakePowerPoint(globalThis.JSZip, files, options);
-}
-const run = async (code) => globalThis.runner.runCode(code, { hostName: 'PowerPoint' });
+const run = (code) => runStep(code, []);
 const SPEC = "type: 'flow', nodes: [{ id: 'a', label: 'Start' }, { id: 'b', label: 'End' }], links: [{ from: 'a', to: 'b' }]";
 
 test('drawDiagram replaces the slide in place and keeps what was on it', async () => {
