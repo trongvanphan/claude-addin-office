@@ -7,6 +7,7 @@ let queue = Promise.resolve(); // Claude may ask for several steps at once; they
 let restoreRow = null; // only the last request that changed slides can be restored
 let news = ''; // something Claude has to know with the next message, not shown to the user
 let attached = []; // files waiting to go with the next message
+let reading = null; // while files are being read: a promise that says whether all of them could be used
 let pictures = []; // pictures sent in this chat, for Claude's code to place
 
 const post = (path, body, signal) => fetch(path, {
@@ -118,6 +119,7 @@ function addGroup() {
 
 // Offers to put the slides back as they were before this request.
 function offerRestore(undo) {
+  if (undo?.lost && !undo.any) add('note', `${undo.lost} changed ${undo.lost === 1 ? 'slide' : 'slides'} could not be copied before the change, so there is nothing to restore here. If you need it back, use Undo or the version history of the file.`);
   if (!undo?.any) return;
   const row = restoreRow = add('restore');
   const b = make('button', '', 'Restore slides');
@@ -129,6 +131,8 @@ function offerRestore(undo) {
     if (controller) return;
     b.disabled = $('send').disabled = true;
     info.textContent = 'Restoring…';
+    // It is not ended after a time, because a second change at the same time could lose slides.
+    const slow = setTimeout(() => { info.textContent = 'Still restoring… If this does not end, close this pane and open it again.'; }, 60000);
     try {
       const done = queue.then(() => undo.restore());
       queue = done.catch(() => {}); // later steps wait for it, also when it fails
@@ -140,6 +144,7 @@ function offerRestore(undo) {
       info.textContent = `Could not restore everything: ${err.message}`;
       b.disabled = false;
     }
+    clearTimeout(slow);
     $('send').disabled = false;
   };
   row.append(b, info);
@@ -170,29 +175,38 @@ async function handleTool(e, signal, list, { undo, tracker }) {
   if (signal.aborted) return;
   const { step, finish } = addStep(list, e.summary, e.code);
 
-  let result;
+  let result, asked = false;
   const mode = $('approve').value;
+  // Asks at most once whether this step may run.
+  const allowed = async (undoable) => {
+    const why = mode === 'never' ? null : risk.findRisk(e, { host, undoable });
+    if (asked || (mode !== 'all' && !why)) return true;
+    asked = true;
+    return askUser(step, signal, why);
+  };
+  const DECLINED = { ok: false, error: 'The user declined this step. Do not try it another way. Ask what they want instead.' };
   // Tracked edits in Word and slides with a saved copy can be taken back.
-  const undoable = Boolean(tracker || (undo && slideTools.canUndo() && !undo.lost));
-  const why = mode === 'never' ? null : risk.findRisk(e, { host, undoable });
-  if ((mode === 'all' || why) && !(await askUser(step, signal, why))) {
-    result = { ok: false, error: 'The user declined this step. Do not try it another way. Ask what they want instead.' };
-  } else if (!signal.aborted) {
+  if (!(await allowed(Boolean((tracker && e.edits !== false) || (undo && slideTools.canUndo() && !undo.lost))))) result = DECLINED;
+  else if (!signal.aborted) {
     const changes = undo && e.edits;
     let noted;
-    const note = () => (noted ??= undo.after().catch(() => {})); // once, and never in the way of the answer
+    // Once, and never in the way of the answer.
+    const note = () => (noted ??= undo.after().catch(() => {}).then(() => {
+      if (!e.edits.length && !undo.any) return; // nothing changed
+      restoreRow?.remove(); // its copies are from before this change
+      restoreRow = null;
+    }));
     try {
-      if (changes) {
-        await undo.before(e.edits, e.code);
-        restoreRow?.remove(); // its copies are from before this change
-        restoreRow = null;
+      const uncopied = changes ? await undo.before(e.edits, e.code) : [];
+      if (uncopied.length && !(await allowed(false))) result = DECLINED;
+      else {
+        // A step that only reads needs no tracking. If Claude does not say, assume that it writes.
+        if (e.edits !== false) {
+          await tracker?.before().catch((err) => { throw new Error(`Track Changes could not be turned on: ${err.message}. Tell the user; they can turn off "Track changes" under the message box.`); });
+        }
+        result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures, afterCode: changes && note });
+        if (changes) await note(); // also when the step failed or was stopped halfway
       }
-      // A step that only reads needs no tracking. If Claude does not say, assume that it writes.
-      if (e.edits !== false) {
-        await tracker?.before().catch((err) => { throw new Error(`Track Changes could not be turned on: ${err.message}. Tell the user; they can turn off "Track changes" under the message box.`); });
-      }
-      result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures, afterCode: changes && note });
-      if (changes) await note(); // also when the step failed or was stopped halfway
     } catch (err) {
       result = { ok: false, error: `Not run: ${err.message}` };
     }
@@ -247,16 +261,23 @@ function setAttached(list) {
   $('files').hidden = !list.length;
 }
 
-async function attach(list) {
+// Reads files one after the other, and returns whether all of them could be used.
+async function readFiles(list) {
+  let all = true;
   for (const file of list) {
     try {
       const a = await files.readFile(file, getZip);
       if (attached.length >= 20) throw new Error('You can attach up to 20 files at a time.');
       if ([...attached, a].reduce((n, x) => n + x.data.length, 0) > (files.MAX_TOTAL * 4) / 3) throw new Error(`${file.name} does not fit. Attached files can be 20 MB together.`);
       setAttached([...attached, a]);
-    } catch (e) { add('error', e.message); }
+    } catch (e) { all = false; add('error', e.message); }
   }
   input.focus();
+  return all;
+}
+function attach(list) {
+  const mine = reading = Promise.all([reading ?? true, readFiles(list)]).then((ok) => { if (reading === mine) reading = null; return !ok.includes(false); });
+  return mine;
 }
 
 // ---------- The chat ----------
@@ -268,15 +289,20 @@ function showUser(text, chips) {
   bubble.prepend(row);
 }
 
-const showText = (el, md) => { el.innerHTML = DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form'] }); };
+function showText(el, md) {
+  // Without id, class and style, an answer cannot pose as a part of the pane.
+  el.innerHTML = DOMPurify.sanitize(marked.parse(md), { FORBID_TAGS: ['img', 'style', 'form'], FORBID_ATTR: ['id', 'name', 'class', 'style'] });
+  for (const a of el.querySelectorAll('a')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } // or the page takes the place of the pane
+}
 
 // The address of the open file, which names its saved chat. Empty for a file that was never saved.
+let address; // the last answer from Office
 const fileUrl = () => new Promise((resolve) => {
   const doc = Office.context.document;
-  const first = doc.url || ''; // from when the pane was opened, so wrong after "Save as"
-  if (!doc.getFilePropertiesAsync) return resolve(first);
-  setTimeout(resolve, 2000, first); // never wait long for something this small
-  doc.getFilePropertiesAsync((r) => resolve(r.value?.url || first));
+  const known = address ?? (doc.url || ''); // doc.url is from when the pane was opened, so wrong after "Save as"
+  if (!doc.getFilePropertiesAsync) return resolve(known);
+  setTimeout(resolve, 5000, known); // never wait long for something this small
+  doc.getFilePropertiesAsync((r) => resolve(address = r.value?.url || known));
 });
 
 // Goes on with the chat that this file had when the pane was closed.
@@ -359,10 +385,9 @@ async function send(text) {
     }
     if (!finished) throw new Error('Lost the connection to the server. Send your message again.');
   } catch (err) {
-    if (!accepted && !input.value) { // nothing was sent, so give it back
-      input.value = text;
-      fit();
+    if (!accepted) { // nothing was sent, so give it back
       setAttached([...mine, ...attached]);
+      if (!input.value) { input.value = text; fit(); }
     }
     if (signal.aborted) add('note', 'Stopped.');
     else add('error', err instanceof TypeError ? 'Cannot reach the server. Start it in Terminal with "npm run autostart", then try again.' : err.message);
@@ -383,9 +408,15 @@ const input = $('input');
 const fit = () => { input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`; };
 input.addEventListener('input', fit);
 
-$('form').addEventListener('submit', (ev) => {
+$('form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (controller) return controller.abort();
+  if (reading && !$('send').disabled) { // the message is probably about these files
+    $('send').disabled = true;
+    const ok = await reading;
+    $('send').disabled = false;
+    if (!ok) return; // the user sees which file it is and can decide
+  }
   const text = input.value.trim() || (attached.length ? 'See the attached files.' : '');
   if (!text || $('send').disabled) return;
   input.value = '';

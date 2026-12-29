@@ -147,6 +147,57 @@ test('a message that could not be sent comes back with its files', options, asyn
   assert.equal(await pane.ev("document.querySelectorAll('#files .file').length"), 1);
 });
 
+test('files come along with a message that is sent while they are being read or while the user types on', options, async (t) => {
+  const got = [];
+  const pane = await openPane({ files: [await slideFile('One')], run({ text, attachments, send }) { got.push([text, attachments.map((a) => [a.name, a.mediaType])]); send({ type: 'text_start' }); send({ type: 'text', text: 'ok' }); } });
+  t.after(() => pane.close());
+  await pane.ev(`(() => { const real = createImageBitmap; window.createImageBitmap = async (f) => { await new Promise((r) => setTimeout(r, 300)); return real(f); };
+    const c = new OffscreenCanvas(9, 9); c.getContext('2d').fillRect(0, 0, 5, 5); return c.convertToBlob({ type: 'image/webp' }).then((b) => { attach([new File([b], 'a.webp', { type: 'image/webp' })]); }); })()`);
+  await pane.say('what is this?');
+  await pane.until("document.querySelector('.bot')");
+  await pane.idle();
+  assert.deepEqual(got, [['what is this?', [['a.webp', 'image/png']]]], 'Office takes no WebP, so it became a PNG');
+
+  await pane.ev("attach([new File(['x'], 'old.doc')])"); // cannot be used
+  await pane.ev("attach([new File(['hello'], 'b.txt')])");
+  await pane.ev("window.fetch = () => new Promise((_, no) => { window.fail = () => no(new TypeError('offline')); })");
+  await pane.say('second');
+  await pane.until('window.fail');
+  await pane.ev("document.getElementById('input').value = 'typing on'; fail()");
+  await pane.idle();
+  assert.deepEqual(await pane.ev("[document.getElementById('input').value, document.querySelectorAll('#files .file').length]"), ['typing on', 1]);
+});
+
+test('an answer cannot pose as a part of the pane, and its links open outside', options, async (t) => {
+  const pane = await openPane({ host: 'Word', setup: "window.doc = fakeWord(['Hello']);", run({ send }) { send({ type: 'text_start' }); send({ type: 'text', text: '[docs](https://example.com/x) <div id="send" class="ask" style="position:fixed;inset:0">x</div>' }); } });
+  t.after(() => pane.close());
+  await pane.say('go');
+  await pane.until("document.querySelector('.bot')");
+  await pane.idle();
+  assert.equal(await pane.ev("document.querySelector('.bot').querySelectorAll('[id], [class], [style]').length"), 0);
+  assert.deepEqual(await pane.ev("(({ target, rel, href }) => [target, rel, href])(document.querySelector('.bot a'))"), ['_blank', 'noopener noreferrer', 'https://example.com/x']);
+});
+
+test('a slide that cannot be copied is asked about before it is emptied, and the user hears about it', options, async (t) => {
+  let result;
+  const wipe = "await PowerPoint.run(async (c) => { const s = c.presentation.slides.getItem('256#').shapes; s.load('items'); await c.sync(); s.items.forEach((shape) => shape.delete()); await c.sync(); })";
+  const pane = await openPane({ files: [await slideFile('One')], setup: "deck.noExport = ['256#'];", async run({ text, callPane }) { result = await callPane({ id: text, summary: 'Empty the slide', edits: ['256#'], code: wipe }); } });
+  t.after(() => pane.close());
+  const answer = async (text, button) => {
+    await pane.say(text);
+    await pane.until("document.querySelector('.ask')");
+    await pane.ev(`[...document.querySelectorAll('.ask button')].find((b) => b.textContent === '${button}').click()`);
+    await pane.idle();
+  };
+  await answer('1', 'Skip');
+  assert.match(result.error, /declined/);
+  assert.deepEqual(await pane.ev(TITLES), ['One']);
+  assert.doesNotMatch(await pane.log(), /could not be copied/, 'nothing was changed');
+  await answer('2', 'Allow');
+  assert.equal(result.ok, true, result.error);
+  await pane.until("/1 changed slide could not be copied/.test(document.getElementById('log').innerText)");
+});
+
 test('Restore waits while Claude works, so two changes never mix', options, async (t) => {
   let go;
   const pane = await openPane({
@@ -154,7 +205,7 @@ test('Restore waits while Claude works, so two changes never mix', options, asyn
     async run({ text, callPane }) {
       if (text === 'first') return callPane({ id: '1', summary: 'Changing', edits: ['256#'], code: setTitle('256#', 'New') });
       await new Promise((ok) => { go = ok; }); // Claude is thinking
-      await callPane({ id: '2', summary: 'Reading', code: 'return 1' });
+      await callPane({ id: '2', summary: 'Reading', edits: [], code: 'return 1' });
     },
   });
   t.after(() => pane.close());

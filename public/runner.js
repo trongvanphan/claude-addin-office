@@ -5,20 +5,27 @@
 
   // JavaScript cannot be killed from outside. But useful code has to call context.sync(),
   // so once a step is over its sync() calls fail and the code cannot touch the document again.
-  function guard(api, isOver) {
+  // sync() stays replaced, because code that nobody waited for can still call it later.
+  const originals = new WeakMap(); // context -> its own sync, for a context that a later step uses again
+  function guard(api, isOver, busy) {
     const run = (...args) => {
       const batch = args.pop();
       return api.run(...args, async (context) => {
-        const original = context.sync;
-        context.sync = (value) => (isOver() ? Promise.reject(new Error('Step was stopped')) : original.call(context, value));
-        // Put it back, because a context can be reused by a later step.
-        try {
-          if (isOver()) throw new Error('Step was stopped');
-          const value = await batch(context);
-          // Office sends what is still waiting when the batch returns, so a stopped step must not return.
-          if (isOver()) throw new Error('Step was stopped');
-          return value;
-        } finally { context.sync = original; }
+        const original = originals.get(context) ?? context.sync;
+        originals.set(context, original);
+        context.sync = (value) => {
+          if (isOver()) return Promise.reject(new Error('Step was stopped'));
+          const work = Promise.resolve(original.call(context, value));
+          busy.add(work);
+          const done = () => busy.delete(work);
+          work.then(done, done);
+          return work;
+        };
+        if (isOver()) throw new Error('Step was stopped');
+        const value = await batch(context);
+        // Office sends what is still waiting when the batch returns, so a stopped step must not return.
+        if (isOver()) throw new Error('Step was stopped');
+        return value;
       });
     };
     return Object.create(api, { run: { value: run } });
@@ -27,7 +34,7 @@
   function describe(value) {
     if (typeof value?.image === 'string') {
       const { image, ...rest } = value;
-      const images = [image.replace(/^data:image\/png;base64,/, '')];
+      const images = [image.replace(/^data:image\/[\w.+-]+;base64,/, '')];
       return Object.keys(rest).length ? { ...describe(rest), images } : { ok: true, images };
     }
     let text = (typeof value === 'string' ? value : JSON.stringify(value)) ?? 'undefined';
@@ -36,7 +43,8 @@
   }
 
   // Calls that change a deck. A step that has one must say which slides it changes, so they can be shown afterwards.
-  const CHANGES = /\bdrawDiagram\(|\bslides\.add\(|\.(insertSlidesFromBase64|delete|clear|moveTo|applyLayout|applyTo|setZOrder|setSolidColor|addTextBox|addGeometricShape|addLine|addTable|addGroup|ungroup|deleteText)\(|\.(text|left|top|width|height|bold|size|color)\s*=(?![=>])/;
+  const CHANGES = /\bdrawDiagram\(|\bslides\.add\(|\.(insertSlidesFromBase64|delete|clear|moveTo|applyLayout|applyTo|setZOrder|setSolidColor|addTextBox|addGeometricShape|addLine|addTable|addGroup|ungroup|deleteText)\(|\.(text|left|top|width|height|rotation|visible|bold|size|color)\s*[-+*/]?=(?![=>])|\bObject\.assign\((?!\s*\{)/;
+  const CHANGES_WORD = /\.(insert\w+|delete|clear|acceptAll\w*|rejectAll\w*)\(/;
 
   /**
    * Runs one step. `edits` lists the slides a PowerPoint step changes ([] when it only adds slides);
@@ -48,8 +56,12 @@
     if (deck && !edits && CHANGES.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes slides. Call it again with "edits": the ids of the slides it changes or deletes, or [] if it only adds slides.' };
     }
+    if (hostName === 'Word' && edits === false && CHANGES_WORD.test(code)) {
+      return { ok: false, error: 'Not run: this step looks like it changes the document. Call it again with "edits": true.' };
+    }
     let over = false, timer;
-    const api = guard(globalThis[hostName], () => over);
+    const busy = new Set(); // sync() calls that are still running
+    const api = guard(globalThis[hostName], () => over, busy);
     const stopped = new Promise((resolve) => {
       const end = (error) => { over = true; resolve({ ok: false, error }); };
       timer = setTimeout(() => end(`Stopped after ${limit / 1000} seconds. It may have been partly applied, so check first. Then do less per step, and never call context.sync() inside a loop.`), limit);
@@ -71,6 +83,8 @@
         };
         const before = deck && edits ? await slideTools.ids(api) : null;
         const value = await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers));
+        // forEach(async ...) returns before its work is done. Wait for that work too.
+        while (busy.size) { await Promise.allSettled(busy); await new Promise((r) => { setTimeout(r); }); }
         clearTimeout(timer); // the step is done; taking pictures has its own limit
         await afterCode?.();
         return { ...describe(value), ...(before && await slideTools.look(api, before, edits)) };

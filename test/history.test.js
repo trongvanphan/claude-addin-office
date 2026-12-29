@@ -245,6 +245,29 @@ test('the pane asks Office for the address each time, because it changes with "S
   assert.deepEqual([await saved('https://x/a.docx'), await saved('https://x/b.docx')], [['one'], ['one', 'two']]);
 });
 
+test('a slow answer from Office after "Save as" does not mix two files', { ...options, timeout: 60000 }, async (t) => {
+  const pane = await openPane({
+    host: 'Word',
+    setup: "window.doc = fakeWord(['Hello']); window.now = 'https://x/a.docx'; window.wait = 0; Object.assign(Office.context.document, { url: 'https://x/a.docx', getFilePropertiesAsync: (done) => setTimeout(() => done({ value: { url: window.now } }), window.wait) });",
+    async run({ sessionId, fork, send }) {
+      send({ type: 'session', sessionId: fork || !sessionId ? ID.replace('1111', fork ? '9999' : '1111') : sessionId });
+      send({ type: 'text', text: 'ok' });
+    },
+  });
+  t.after(() => pane.close());
+  const said = async (text, n) => { await pane.say(text); await pane.until(`document.querySelectorAll('.bot').length === ${n}`); await pane.idle(); };
+  const saved = (url) => pane.ev(`post('/api/saved-chat', { file: '${url}' }).then((r) => r.json()).then((c) => c && c.entries.filter((e) => e.kind === 'user').map((e) => e.text))`);
+  await said('one in a', 1);
+  await pane.ev("window.now = 'https://x/b.docx'");
+  await said('two in b', 2);
+  await pane.ev('window.wait = 1e6');
+  await said('three in b', 3);
+  assert.deepEqual([await saved('https://x/a.docx'), await saved('https://x/b.docx')], [['one in a'], ['one in a', 'two in b', 'three in b']]);
+  await pane.ev("document.getElementById('new').click()");
+  await pane.until("post('/api/saved-chat', { file: 'https://x/b.docx' }).then((r) => r.json()).then((c) => c === null)");
+  assert.deepEqual(await saved('https://x/a.docx'), ['one in a'], 'the + in b leaves the chat of a alone');
+});
+
 test('a reopened pane shows the chat of this file and goes on with it', options, async (t) => {
   const asked = [];
   const pane = await openPane({

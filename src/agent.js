@@ -75,13 +75,15 @@ ${HOST_NOTES[host]}${host === 'Word' && track ? TRACKING : ''}
 API sets this Office version supports: ${apis}. Do not call anything newer. If a request needs a newer one, say so.`;
 }
 
+const pictureType = (base64) => ({ '/9j/': 'image/jpeg', R0lG: 'image/gif', UklG: 'image/webp' })[base64.slice(0, 4)] || 'image/png';
+
 export function toolContent({ ok, text, note, images = [], error }) {
   if (!ok) return { isError: true, content: [{ type: 'text', text: error || 'Failed' }] };
   const words = [text, note].filter(Boolean).join('\n\n');
   return {
     content: [
       ...(words || !images.length ? [{ type: 'text', text: words || 'undefined' }] : []),
-      ...images.map((data) => ({ type: 'image', data, mimeType: 'image/png' })),
+      ...images.map((data) => ({ type: 'image', data, mimeType: pictureType(data) })),
     ],
   };
 }
@@ -135,6 +137,10 @@ function whyWaiting({ attempt, max_retries: max, error_status: status, usage_lim
   return `${why}. Trying again (${attempt} of ${max}).`;
 }
 
+// Claude Code puts a result of more than 50,000 characters in a file, which Claude cannot open here.
+// The pane cuts at 60,000, so with this Claude always gets all of it.
+const whole = (t) => ({ ...t, _meta: { ...t._meta, 'anthropic/alwaysLoad': true, 'anthropic/maxResultSizeChars': 100000 } });
+
 async function ask({ host, apis, text, attachments, track, model, sessionId, fork, abortController, send, callPane, run = query, startLimit = 60000 }) {
   const cwd = workspace(); // an empty folder, so no project files or CLAUDE.md leak into the conversation
   mkdirSync(cwd, { recursive: true });
@@ -143,7 +149,7 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, for
     name: 'office',
     alwaysLoad: true,
     tools: [
-      tool(
+      whole(tool(
         'run_office_js',
         'Run JavaScript in the Office task pane against the open document. The code is the body of an async function. Return { image: base64Png } to look at a picture.',
         {
@@ -158,7 +164,7 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, for
           }),
         },
         async (step) => toolContent(await callPane({ id: randomUUID(), ...step })),
-      ),
+      )),
     ],
   });
 

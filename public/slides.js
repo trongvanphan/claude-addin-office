@@ -142,43 +142,52 @@
    * Call before() and after() around every step that changes slides.
    */
   function makeUndo(api, patience = 60000) {
-    const saved = new Map(); // slide id -> { file, ahead: ids of the slides before it, nearest first }
+    const saved = new Map(); // slide id -> its copy
     const added = new Set(); // slides that Claude added
     const lost = new Set(); // changed or deleted without a copy
-    let start = [], adds = false, moved = false;
+    const order = []; // every slide seen, in the order of the deck before the first step
+    const newId = new Map(); // slide id -> id of the restored slide
+    let start = [], uncopied = [], adds = false, moved = false;
 
     return {
       get any() { return canUndo() && saved.size + added.size > 0; },
       get lost() { return lost.size; },
 
-      /** Throws when the step must not run. */
+      /** Returns the ids of slides that could not be copied. Throws when the step must not run. */
       async before(edits, code) {
+        uncopied = [];
         start = await within(patience, () => ids(api));
+        start.forEach((id, i) => { if (!order.includes(id)) order.splice(i ? order.indexOf(start[i - 1]) + 1 : 0, 0, id); });
         const unknown = edits.filter((id) => !start.includes(id));
         if (unknown.length) throw new Error(`there is no slide with id ${unknown.join(', ')} in "edits". Read the slides again and use their exact ids.`);
         // A step without such a call adds nothing, so a slide that appears meanwhile is the user's.
         adds = /drawDiagram|insertSlidesFromBase64|\.add\(/.test(code);
-        if (!canUndo()) return;
+        if (!canUndo()) return [];
         let late = false;
-        const need = [...new Set(edits)].filter((id) => !saved.has(id) && !added.has(id));
+        const copy = async (some) => {
+          const files = await api.run(async (context) => {
+            const jobs = some.map((id) => context.presentation.slides.getItem(id).exportAsBase64());
+            await context.sync();
+            return jobs.map((j) => j.value);
+          });
+          // Once it is late the step runs, so this copy may already hold its changes.
+          if (!late) some.forEach((id, i) => saved.set(id, files[i]));
+        };
+        const need = [...new Set(edits)].filter((id) => !saved.has(id) && !added.has(id) && !lost.has(id));
         try {
           await within(patience, async () => {
-            while (need.length) {
-              const some = need.slice(0, 10);
-              const files = await api.run(async (context) => {
-                const jobs = some.map((id) => context.presentation.slides.getItem(id).exportAsBase64());
-                await context.sync();
-                return jobs.map((j) => j.value);
-              });
-              if (late) return; // the step runs by now, so this copy may already hold its changes
-              some.forEach((id, i) => saved.set(id, { file: files[i], ahead: start.slice(0, start.indexOf(id)).reverse() }));
-              need.splice(0, some.length);
+            for (let i = 0; i < need.length && !late; i += 10) {
+              const some = need.slice(i, i + 10);
+              // One bad slide fails all ten, so then copy them one by one.
+              await copy(some).catch(async () => { for (const id of some) if (!late) await copy([id]).catch(() => {}); });
             }
           });
-        } catch { late = true; for (const id of need) lost.add(id); }
+        } catch { late = true; }
+        return uncopied = need.filter((id) => !saved.has(id));
       },
 
       async after() {
+        for (const id of uncopied) lost.add(id);
         const now = await within(patience, () => ids(api));
         if (adds) for (const id of now) if (!start.includes(id)) added.add(id);
         const kept = now.filter((id) => start.includes(id));
@@ -193,8 +202,8 @@
         presentation.slideMasters.load('items/id');
         let now = await list();
         const oneTheme = presentation.slideMasters.items.length === 1;
-        const newId = new Map();
-        for (const [id, { file, ahead }] of [...saved].sort((a, b) => a[1].ahead.length - b[1].ahead.length)) {
+        for (const [id, file] of [...saved].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) {
+          const ahead = order.slice(0, order.indexOf(id)).reverse();
           const here = now.includes(id);
           const target = here && !moved ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a));
           // Keeping the source formatting would copy the theme into the deck, so do it only when themes can differ.

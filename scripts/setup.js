@@ -17,7 +17,9 @@ if (process.platform !== 'darwin') {
 }
 
 mkdirSync(certs, { recursive: true, mode: 0o700 });
-if (!existsSync(key) || !existsSync(cert)) {
+// Makes a new one in the last month too, so it does not end in the middle of the work.
+const lasts = () => { try { run('openssl', ['x509', '-in', cert, '-noout', '-checkend', String(30 * 86400)]); return true; } catch { return false; } };
+if (!existsSync(key) || !lasts()) {
   // CA:FALSE, so the certificate can only ever vouch for localhost. Apple's limit is 825 days.
   run('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '820',
     '-keyout', key, '-out', cert, '-subj', '/CN=localhost/O=claude-addin-office',

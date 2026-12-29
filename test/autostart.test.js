@@ -25,13 +25,14 @@ test('the login item is valid and passes on only what the network needs', (t) =>
 test('a Homebrew update does not break the path to Node', (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'node-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  mkdirSync(join(dir, 'Cellar'));
-  writeFileSync(join(dir, 'Cellar/node'), '');
-  writeFileSync(join(dir, 'other'), '');
-  symlinkSync(join(dir, 'Cellar/node'), join(dir, 'link'));
-  const links = [join(dir, 'missing'), join(dir, 'other'), join(dir, 'link')];
-  assert.equal(nodePath(join(dir, 'Cellar/node'), links), join(dir, 'link'));
-  assert.equal(nodePath(join(dir, 'Cellar/node'), links.slice(0, 2)), join(dir, 'Cellar/node'));
+  mkdirSync(join(dir, 'Cellar/node@24/24.1.0/bin'), { recursive: true });
+  mkdirSync(join(dir, 'opt'));
+  writeFileSync(join(dir, 'Cellar/node@24/24.1.0/bin/node'), '');
+  const real = join(dir, 'Cellar/node@24/24.1.0/bin/node');
+  assert.equal(nodePath(real), real, 'no fixed link');
+  symlinkSync(join(dir, 'Cellar/node@24/24.1.0'), join(dir, 'opt/node@24'));
+  assert.equal(nodePath(real), join(dir, 'opt/node@24/bin/node'));
+  assert.equal(nodePath('/Users/x/.nvm/versions/node/v24.1.0/bin/node'), '/Users/x/.nvm/versions/node/v24.1.0/bin/node');
 });
 
 // A small copy of the project and a stand-in for launchctl that really starts the server from the login item.
@@ -79,6 +80,22 @@ test('on starts a copy outside the project, again updates it, off removes it but
   assert.equal(existsSync(s.plist) || existsSync(join(s.folder, 'app')) || s.autostart.isOn(), false);
   assert.ok(existsSync(join(s.folder, 'workspace/chats/a.json')));
   assert.equal(await s.autostart.off(), false, 'twice is fine');
+});
+
+test('it also starts when the folder is behind a link', async (t) => {
+  const s = await setup(t);
+  mkdirSync(join(s.dir, 'real'));
+  symlinkSync(join(s.dir, 'real'), join(s.dir, 'link'));
+  await makeAutostart({ ...s.options, folder: join(s.dir, 'link/claude-office') }).on();
+});
+
+test('setup makes a new certificate when the old one is about to end, and keeps a good one', { skip: process.platform !== 'darwin' && 'macOS only' }, async (t) => {
+  const s = await setup(t); // its certificate lasts two days
+  const run = () => { execFileSync(process.execPath, ['scripts/setup.js', '--no-trust'], { cwd: s.root, env: { PATH: process.env.PATH, HOME: s.dir } }); return readFileSync(join(s.root, 'certs/cert.pem'), 'utf8'); };
+  const old = readFileSync(join(s.root, 'certs/cert.pem'), 'utf8');
+  const fresh = run();
+  assert.notEqual(fresh, old);
+  assert.equal(run(), fresh);
 });
 
 test('nothing changes when "npm start" still runs or setup is missing', async (t) => {

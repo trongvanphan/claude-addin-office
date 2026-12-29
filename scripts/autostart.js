@@ -2,13 +2,13 @@
 //   npm run autostart       turns it on, or updates it after "git pull"
 //   npm run autostart off   turns it off
 import { execFileSync } from 'node:child_process';
-import { constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { get } from 'node:https';
 import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { home } from '../src/home.js';
+import { fileURLToPath } from 'node:url';
+import { home, isStarted } from '../src/home.js';
 import { PORT } from '../src/server.js';
 
 const PARTS = ['package.json', 'src', 'public', 'node_modules', 'certs'];
@@ -45,8 +45,9 @@ ${set}  </dict>
 }
 
 /** Homebrew deletes the folder of the old version on every update, so use its fixed link to the same program. */
-export function nodePath(exec = process.execPath, links = ['/opt/homebrew/bin/node', '/usr/local/bin/node']) {
-  return links.find((link) => { try { return realpathSync(link) === realpathSync(exec); } catch { return false; } }) ?? exec;
+export function nodePath(exec = process.execPath) {
+  const link = exec.replace(/\/Cellar\/([^/]+)\/[^/]+\//, '/opt/$1/'); // .../Cellar/node@24/24.1.0/bin/node
+  try { return realpathSync(link) === realpathSync(exec) ? link : exec; } catch { return exec; }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,10 +99,10 @@ export function makeAutostart({
     if (!running && await inUse(port)) throw new Error('The server is already running in another window. Stop it there with Ctrl + C, then run this again.');
 
     // macOS keeps login items out of Documents, Desktop and Downloads, where this folder often is.
-    // So a copy runs. On a Mac disk it takes almost no extra space.
+    // So a copy runs. It takes about 350 MB, most of it Claude Code.
     mkdirSync(folder, { recursive: true, mode: 0o700 });
     rmSync(`${app}.new`, { recursive: true, force: true });
-    for (const part of PARTS) cpSync(join(root, part), join(`${app}.new`, part), { recursive: true, mode: constants.COPYFILE_FICLONE, verbatimSymlinks: true });
+    for (const part of PARTS) cpSync(join(root, part), join(`${app}.new`, part), { recursive: true, verbatimSymlinks: true });
     if (running) await stop();
     rmSync(app, { recursive: true, force: true });
     renameSync(`${app}.new`, app);
@@ -125,7 +126,7 @@ export function makeAutostart({
   return { on, off, isOn };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (isStarted(import.meta.url)) {
   try {
     if (process.platform !== 'darwin') throw new Error('This is for macOS only.');
     const autostart = makeAutostart({ root: fileURLToPath(new URL('../', import.meta.url)) });

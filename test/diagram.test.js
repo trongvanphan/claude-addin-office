@@ -103,6 +103,21 @@ test('flow: 300 random graphs keep boxes, labels and arrows apart', () => {
   assert.ok(drawn > 200, `only ${drawn} of 300 fitted`);
 });
 
+test('flow: labels of 300 random trees stay inside the area and cover nothing', () => {
+  let seed = 5;
+  const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+  const words = ['API', 'Đơn hàng', 'Payment service', 'Kiểm tra hồ sơ', 'Customer portal'], labels = [undefined, 'Yes', 'gửi lại', 'publish event', 'đồng bộ dữ liệu'];
+  for (let run = 0; run < 300; run++) {
+    const n = 3 + random(5);
+    const nodes = Array.from({ length: n }, (_, id) => ({ id, label: words[random(5)], shape: ['box', 'box', 'decision', 'database', 'pill'][random(5)] }));
+    const links = Array.from({ length: n - 1 }, (_, i) => ({ from: random(i + 1), to: i + 1, label: labels[random(5)] }));
+    if (random(2)) links.push({ from: n - 1, to: random(n - 1), label: 'retry' });
+    let d;
+    try { d = layout({ type: 'flow', nodes, links, direction: [undefined, 'right', 'down'][run % 3] }, area); } catch (e) { assert.match(e.message, /too much for one slide/); continue; }
+    assert.deepEqual(check(d).filter((p) => /label/i.test(p)), [], `run ${run}: ${JSON.stringify({ nodes, links })}`);
+  }
+});
+
 test('layers, timeline and compare keep everything apart', () => {
   const rows = [{ title: 'Clients', nodes: [{ id: 'web', label: 'Web' }, { id: 'ios', label: 'iOS' }] }, { title: 'API', nodes: [{ id: 'gw', label: 'Gateway' }] }, { title: 'Services', nodes: ['Orders', 'Payments', 'Catalog', 'Email'].map((label) => ({ id: label, label })) }, { title: 'Data', nodes: [{ id: 'pg', label: 'Postgres', shape: 'database' }, { id: 'rd', label: 'Redis', shape: 'database' }] }];
   const links = pairs([['web', 'gw'], ['ios', 'gw'], ['gw', 'Orders'], ['gw', 'Payments'], ['gw', 'Catalog'], ['gw', 'Email'], ['Orders', 'pg'], ['Catalog', 'rd'], ['gw', 'rd']]);

@@ -358,8 +358,8 @@
 
   const hits = (a, b, pad = 0) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
-  // Puts each link label beside its own line, where it covers no box, label or other line.
-  function placeLabels(links, nodes, size, right, dark) {
+  // Puts each link label beside its own line, inside the area, where it covers no box, label or other line.
+  function placeLabels(links, nodes, size, right, dark, area) {
     const small = detailSize(size), labels = [];
     const strips = links.flatMap((l) => l.points.slice(1).map((p, i) => {
       const q = l.points[i];
@@ -376,11 +376,12 @@
         else spots.push([mx + 4, my - h / 2], [mx - w - 4, my - h / 2]);
       }
       if (right) spots.push([l.points.at(-1)[0] - w - 8, l.points.at(-1)[1] - h - 2]);
+      const inside = ([x, y]) => [Math.max(area.left, Math.min(x, area.left + area.width - w)), Math.max(area.top, Math.min(y, area.top + area.height - h))];
       const cost = ([x, y]) => {
         const r = { x, y, w, h };
         return nodes.filter((n) => hits(r, n)).length * 10 + labels.filter((n) => hits(r, n)).length * 10 + strips.filter((s) => hits(r, s)).length;
       };
-      const [x, y] = spots.map((s) => [cost(s), s]).sort((a, b) => a[0] - b[0])[0][1];
+      const [x, y] = spots.map(inside).map((s) => [cost(s), s]).sort((a, b) => a[0] - b[0])[0][1];
       labels.push({ name: `Diagram label: ${l.label}`, prst: 'rect', label: true, x, y, w, h, inset: 0, paras: [{ text: l.label, size: small, color: ink(dark) }] });
     }
     return labels;
@@ -416,7 +417,7 @@
         return xy(grow(m), c);
       });
     }
-    const labels = placeLabels(g.links, nodes, g.size, g.right, dark);
+    const labels = placeLabels(g.links, nodes, g.size, g.right, dark, area);
     const connectors = g.links.map((l) => ({
       from: l.from, to: l.to, dashed: Boolean(l.dashed), points: l.points, color: ink(dark),
       right: l.side ? !g.right : g.right, // whether the first leg is horizontal
@@ -474,7 +475,7 @@
             const pt = (n, s) => [s === 'left' ? n.x : s === 'right' ? n.x + n.w : n.x + n.w / 2, s === 'top' ? n.y : s === 'bottom' ? n.y + n.h : n.y + n.h / 2];
             return { from: l.from, to: l.to, label: l.label, dashed: Boolean(l.dashed), sides: side, points: [pt(a, side[0]), pt(b, side[1])], right: a.row === b.row, color: ink(spec.dark), name: `Diagram arrow: ${byId.get(l.from).label} to ${byId.get(l.to).label}` };
           });
-          return pack({ nodes, connectors, labels: placeLabels(connectors, nodes, size, false, spec.dark) });
+          return pack({ nodes, connectors, labels: placeLabels(connectors, nodes, size, false, spec.dark, area) });
         }
       }
     }
