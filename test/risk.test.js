@@ -28,6 +28,9 @@ test('deletes are asked about, unless they can be taken back', () => {
     assert.match(findRisk({ code }, deck), /deletes a slide/, code);
   }
   assert.ok(findRisk({ code: 'shape.delete()' }, { ...deck, undoable: false }));
+  const draw = { code: "return await drawDiagram({ onSlide: id, replaces: ['3'], type: 'flow', nodes })" };
+  assert.equal(findRisk(draw, deck), null);
+  assert.ok(findRisk(draw, { ...deck, undoable: false }), 'it removes shapes');
 });
 
 test('a deleted slide is found by what the name stands for', () => {

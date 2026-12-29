@@ -191,10 +191,12 @@
         for (const [id, file] of copies) saved.set(id, file);
         for (const id of uncopied) lost.add(id);
         const now = await within(patience, () => ids(api));
-        if (adds) for (const id of now) if (!start.includes(id)) added.add(id);
+        const gone = start.filter((id) => !now.includes(id) && !saved.has(id) && !added.has(id));
+        for (const id of gone) lost.add(id);
+        // A new slide may be all that is left of one without a copy, so then Restore must not remove it.
+        if (adds && !gone.length) for (const id of now) if (!start.includes(id)) added.add(id);
         const kept = now.filter((id) => start.includes(id));
         if (start.filter((id) => now.includes(id)).some((id, i) => id !== kept[i])) moved = true;
-        for (const id of start) if (!now.includes(id) && !saved.has(id) && !added.has(id)) lost.add(id);
       },
 
       // Puts the saved slides back where they were and removes the ones Claude added.

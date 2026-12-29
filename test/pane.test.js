@@ -91,47 +91,50 @@ test('Stop in the middle of a change still offers Restore', options, async (t) =
   await pane.until(`${TITLES}.then((x) => x[0] === 'One')`);
 });
 
-// Copying a slide takes as long as `slow` says, so a test can press Stop meanwhile.
-const SLOW_COPY = "window.slow = 0; const run = PowerPoint.run; PowerPoint.run = async (f) => { if (slow && /exportAsBase64/.test(f)) { window.copying = true; await new Promise((r) => setTimeout(r, slow)); copying = false; } return run(f); };";
-const stopWhileCopying = async (pane, text) => {
-  await pane.ev('slow = 400');
+// Lets a test press Stop at a chosen moment: the PowerPoint.run() call whose code contains `hold` waits a little.
+const HOLD = "window.hold = ''; const run = PowerPoint.run; PowerPoint.run = async (f) => { if (hold && String(f).includes(hold)) { hold = ''; window.held = true; await new Promise((r) => setTimeout(r, 400)); held = false; } return run(f); };";
+const COPYING = 'exportAsBase64', STARTING = 'originals.get'; // the copy before a step, and the first call of the step itself
+const stopWhile = async (pane, moment, text) => {
+  await pane.ev(`hold = '${moment}'`);
   await pane.say(text);
-  await pane.until('window.copying');
-  await pane.ev("document.getElementById('send').click(); slow = 0");
-  await pane.until('!copying');
+  await pane.until('window.held');
+  await pane.ev("document.getElementById('send').click()");
+  await pane.until('!held');
   await pane.idle();
+  await pane.ev('queue');
 };
 
-test('Stop while a slide is being copied keeps Restore for the change before', options, async (t) => {
-  const pane = await openPane({
-    files: [await slideFile('One')], setup: SLOW_COPY,
-    run: ({ text, callPane }) => callPane({ id: text, summary: text, edits: ['256#'], code: setTitle('256#', text) }),
+for (const [when, moment] of [['a slide is being copied', COPYING], ['a step is about to start', STARTING]]) {
+  test(`Stop while ${when} keeps Restore for the change before`, options, async (t) => {
+    const pane = await openPane({
+      files: [await slideFile('One')], setup: HOLD,
+      run: ({ text, callPane }) => callPane({ id: text, summary: text, edits: ['256#'], code: setTitle('256#', text) }),
+    });
+    t.after(() => pane.close());
+    await pane.say('First');
+    await pane.until("document.querySelector('.restore button')");
+    await pane.idle();
+    await stopWhile(pane, moment, 'Second');
+    assert.deepEqual(await pane.ev(TITLES), ['First'], 'the stopped step did not run');
+    assert.equal(await pane.ev("document.querySelectorAll('.restore').length"), 1);
+    await pane.ev("document.querySelector('.restore button').click()");
+    await pane.until("/Slides restored/.test(document.getElementById('log').innerText)");
+    assert.deepEqual(await pane.ev(TITLES), ['One']);
   });
-  t.after(() => pane.close());
-  await pane.say('First');
-  await pane.until("document.querySelector('.restore button')");
-  await pane.idle();
-  await stopWhileCopying(pane, 'Second');
-  await pane.ev('queue');
-  assert.deepEqual(await pane.ev(TITLES), ['First'], 'the stopped step did not run');
-  assert.equal(await pane.ev("document.querySelectorAll('.restore').length"), 1);
-  await pane.ev("document.querySelector('.restore button').click()");
-  await pane.until("/Slides restored/.test(document.getElementById('log').innerText)");
-  assert.deepEqual(await pane.ev(TITLES), ['One']);
-});
+}
 
 test('Stop while a slide cannot be copied leaves no question behind that blocks the next request', options, async (t) => {
   const wipe = "await PowerPoint.run(async (c) => { const s = c.presentation.slides.getItem('256#').shapes; s.load('items'); await c.sync(); s.items.forEach((shape) => shape.delete()); })";
   let read;
   const pane = await openPane({
-    files: [await slideFile('One')], setup: `${SLOW_COPY} deck.noExport = ['256#'];`,
+    files: [await slideFile('One')], setup: `${HOLD} deck.noExport = ['256#'];`,
     async run({ text, callPane }) {
       if (text === 'wipe') await callPane({ id: '1', summary: 'Emptying', edits: ['256#'], code: wipe });
       else read = await callPane({ id: '2', summary: 'Reading', code: 'return 1' });
     },
   });
   t.after(() => pane.close());
-  await stopWhileCopying(pane, 'wipe');
+  await stopWhile(pane, COPYING, 'wipe');
   await pane.say('read');
   await pane.until("document.querySelectorAll('.step').length === 2", 5000);
   await pane.idle();

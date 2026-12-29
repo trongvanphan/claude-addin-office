@@ -221,6 +221,20 @@ test('a step that never ran leaves nothing to restore', async () => {
   assert.deepEqual(await titles(deck), ['Mine', 'B']);
 });
 
+test('restore never removes the only version of a slide that has no copy', async () => {
+  const deck = await deckOf(['A', 'Important', 'C']);
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  deck.noExport = ['257#'];
+  assert.deepEqual(await undo.before(['256#', '257#'], DRAW('257#')), ['257#']);
+  deck.noExport = [];
+  const r = await runStep(DRAW('257#').replace("replaces: ['2'], ", ''), ['256#', '257#']); // puts a new slide in place of the old one
+  assert.equal(r.ok, true, r.error);
+  await undo.after();
+  assert.equal(undo.lost, 1);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'Important', 'C']);
+});
+
 test('one slide that cannot be copied does not take the others along', async () => {
   const deck = await deckOf(['A', 'B', 'C']);
   deck.noExport = ['257#'];

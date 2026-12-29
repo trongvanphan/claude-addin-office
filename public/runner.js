@@ -51,9 +51,9 @@
   /**
    * Runs one step. `edits` lists the slides a PowerPoint step changes ([] when it only adds slides);
    * after such a step the result also holds pictures of the slides as they are now.
-   * `afterCode` runs between the code and the pictures.
+   * `onStart` tells that the code really starts, and `afterCode` runs between the code and the pictures.
    */
-  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [], afterCode }) {
+  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [], onStart, afterCode }) {
     const deck = hostName === 'PowerPoint';
     if (deck && !edits && CHANGES.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes slides. Call it again with "edits": the ids of the slides it changes or deletes, or [] if it only adds slides.' };
@@ -84,6 +84,7 @@
           },
         };
         const before = deck && edits ? await slideTools.ids(api) : null;
+        onStart?.();
         const value = await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers));
         // forEach(async ...) and a run() without await return before their work is done. Wait for that work too.
         while (busy.size) { await Promise.allSettled(busy); await new Promise((r) => { setTimeout(r); }); }

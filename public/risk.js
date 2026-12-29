@@ -1,7 +1,7 @@
 // Decides which steps the user is asked about. This saves clicks; it is not a security barrier,
 // because code can always be written in a way that a text search does not see.
 (() => {
-  const DELETES = /\bdelete\b|\.(clear\w*|deleteText|removeDuplicates|replaceAll|acceptAll|rejectAll|acceptAllChanges|rejectAllChanges|convertToRange|close)\(/;
+  const DELETES = /\bdelete\b|\breplaces\s*:|\.(clear\w*|deleteText|removeDuplicates|replaceAll|acceptAll|rejectAll|acceptAllChanges|rejectAllChanges|convertToRange|close)\(/;
   const HIDDEN_CALL = /\]\s*\(|\beval\b|\bFunction\s*\(|\bconstructor\b/; // x['delete'](), x[name]()
   const REGEX = /(?<=(?:[(=,:]|=>|\breturn)\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//g; // /[A-Z](\d+)/ is no call
   // Track Changes does not cover these.
