@@ -160,6 +160,19 @@ Claude nói rõ đã sửa gì và ở đâu. Trong PowerPoint, Claude còn nh�
 
 Bạn vẫn nên nhìn lại tài liệu trước khi lưu hoặc gửi đi.
 
+### Hoàn tác
+
+**PowerPoint:** sau khi Claude sửa slide, nút **Restore slides** hiện ngay dưới câu trả lời. Bấm vào để trả các slide đó về như trước yêu cầu vừa rồi và gỡ những slide Claude đã thêm.
+
+![Nút Restore slides nằm dưới câu trả lời của Claude](docs/images/restore.png)
+
+- Chỉ hoàn tác được yêu cầu sửa slide gần nhất. Nút mất đi khi có yêu cầu mới sửa slide, khi bạn mở chat mới hoặc đóng khung chat.
+- Phần bạn tự sửa trên chính các slide đó sau yêu cầu cũng mất theo. Slide bạn tự thêm thì vẫn còn, trừ khi bạn thêm đúng lúc Claude cũng đang thêm slide.
+- Comment và vài thứ đi kèm trên slide được trả lại có thể bị mất, vì PowerPoint đặt lại một bản sao.
+- Cần PowerPoint bản mới hoặc PowerPoint trên web.
+
+**Word và Excel:** nhấn `⌘ + Z`, nhấn nhiều lần nếu Claude đã chạy nhiều bước.
+
 ### Vẽ sơ đồ trong PowerPoint
 
 Bạn chỉ cần tả nội dung, hoặc bảo Claude biến phần chữ trên slide thành sơ đồ. Add-in tự dàn trang nên các ô thẳng hàng, không đè nhau và dùng đúng màu theme của bạn.
@@ -205,7 +218,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 
 ## 8. An toàn và quyền riêng tư
 
-- **Lưu một bản sao trước khi sửa lớn.** Không phải thay đổi nào cũng hoàn tác được bằng `⌘ + Z`.
+- **Lưu một bản sao trước khi sửa lớn.** Phần [hoàn tác](#hoàn-tác) không khôi phục được mọi thứ.
 - **Phần Claude đọc sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
 - **Lịch sử chat nằm trên máy bạn**, trong `~/.claude/projects`, và có thể chứa nội dung tài liệu.
 - **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Nó không chạy được lệnh, không đọc được file khác và không dùng được connector.

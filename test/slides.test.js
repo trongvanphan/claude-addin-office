@@ -78,3 +78,140 @@ test('Claude gets the text, the note and the pictures together', () => {
   assert.deepEqual(toolContent({ ok: true }).content, [{ type: 'text', text: 'undefined' }]);
   assert.equal(toolContent({ ok: false, error: 'No' }).isError, true);
 });
+
+// ---------- Restore ----------
+const titles = async (deck) => Promise.all(deck.slides.map(async (_, n) => (await deck.xml(n)).match(/<a:t>([^<]*)/)?.[1] || ''));
+const DRAW = (id) => `return await drawDiagram({ onSlide: '${id}', replaces: ['2'], type: 'flow', nodes: [{ id: 1, label: 'Drawn' }] })`;
+const DELETE = (...list) => `await PowerPoint.run(async (c) => { ${list.map((id) => `c.presentation.slides.getItem('${id}').delete();`).join(' ')} await c.sync(); })`;
+const ADD = "await PowerPoint.run(async (c) => { c.presentation.slides.add({}); await c.sync(); })";
+
+async function turn(steps, { between } = {}) {
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  for (const [code, edits] of steps) {
+    await undo.before(edits, code);
+    const r = await runStep(code, edits);
+    await undo.after();
+    assert.equal(r.ok, true, r.error);
+    await between?.();
+  }
+  return undo;
+}
+
+test('restore puts changed, replaced and deleted slides back in place and removes added ones', async () => {
+  const deck = await deckOf(['A', 'B', 'C', 'D', 'E']);
+  const original = await Promise.all(deck.slides.map((_, n) => deck.xml(n)));
+  const undo = await turn([
+    [setText('256#', 'A2'), ['256#']],
+    [DRAW('257#'), ['257#']],
+    [DELETE('258#', '259#'), ['258#', '259#']],
+    [ADD, []],
+  ]);
+  assert.deepEqual(await titles(deck), ['A2', 'Drawn', 'E', '']);
+  assert.equal(undo.any, true);
+  assert.equal(await undo.restore(), 4);
+  assert.deepEqual(await Promise.all(deck.slides.map((_, n) => deck.xml(n))), original);
+  assert.equal(undo.any, false);
+});
+
+test('restore covers a slide that was changed twice and the first slide of the deck', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = await turn([[setText('256#', 'A2'), ['256#']], [DELETE('256#'), ['256#']]]);
+  assert.deepEqual(await titles(deck), ['B']);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B']);
+});
+
+test('restore keeps slides that the user added or changed meanwhile', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  let once = true;
+  const undo = await turn([[DRAW('257#'), ['257#']], [setText('256#', 'A2'), ['256#']]], {
+    between: async () => { if (once) { once = false; await runStep(ADD, []); await runStep(setText('258#', 'mine'), ['258#']); } },
+  });
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'mine', '']);
+});
+
+test('restore says when there is no copy', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  const undo = await turn([[DELETE('257#'), []]]); // Claude did not name the slide
+  assert.equal(undo.lost, 1);
+  assert.equal(undo.any, false);
+
+  // Drawing on a slide without naming it is refused, because it replaces the slide.
+  assert.match((await runStep(DRAW('256#'), [])).error, /onSlide in "edits"/);
+  assert.deepEqual(await titles(deck), ['A', 'C']);
+
+  await deckOf(['A'], { version: 5 });
+  assert.equal((await turn([[setText('256#', 'x'), ['256#']]])).any, false);
+});
+
+test('restore can be tried again when it stops halfway', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = await turn([[setText('256#', 'A2'), ['256#']], [setText('257#', 'B2'), ['257#']]]);
+  deck.failInsert = 2;
+  await assert.rejects(undo.restore(), /GeneralException/);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B']);
+});
+
+test('restore keeps a slide that the user adds while a step runs', async () => {
+  const deck = await deckOf(['A', 'B']);
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  const code = setText('256#', 'A2');
+  await undo.before(['256#'], code);
+  await runStep(code, ['256#']);
+  await runStep(ADD, []); // the user, not Claude
+  await runStep(setText('258#', 'mine'), ['258#']);
+  await undo.after();
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'mine']);
+});
+
+test('restore puts a moved slide back, and slides stay in place when nothing was moved', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  const move = (id, to) => `await PowerPoint.run(async (c) => { c.presentation.slides.getItem('${id}').moveTo(${to}); await c.sync(); })`;
+  const undo = await turn([[move('258#', 0), ['258#']]]);
+  assert.deepEqual(await titles(deck), ['C', 'A', 'B']);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'B', 'C']);
+});
+
+test('a slide id that is not in the deck stops the step, because it could not be restored', async () => {
+  await deckOf(['A']);
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  await assert.rejects(undo.before(['256'], ''), /no slide with id 256\b.*[Rr]ead the slides again/);
+  assert.equal(undo.any, false);
+});
+
+test('a copy that comes too late is not taken for the original', async () => {
+  const deck = await deckOf(Array.from({ length: 12 }, (_, i) => `S${i}`));
+  const ids = deck.slides.map((s) => s.id);
+  const run = globalThis.PowerPoint.run;
+  let slow = true;
+  globalThis.PowerPoint.run = async (batch) => { const r = await run(batch); if (slow) await new Promise((ok) => setTimeout(ok, 40)); return r; };
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint, 60);
+  await undo.before(ids, ''); // time runs out during the copies
+  slow = false;
+  const first = undo.lost;
+  for (const [i, id] of ids.entries()) await runStep(setText(id, `new ${i}`), [id]);
+  await new Promise((ok) => setTimeout(ok, 120));
+  assert.ok(first > 0);
+  assert.equal(undo.lost, first);
+  if (undo.any) await undo.restore();
+  const after = await titles(deck);
+  assert.equal(after.filter((t) => t.startsWith('new')).length, first, 'slides without a copy are left alone, not replaced by a wrong one');
+});
+
+test('after Stop nothing more reaches the document, also from code without its own sync', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  const stop = new AbortController();
+  globalThis.pause = () => new Promise((ok) => setTimeout(ok, 30));
+  const code = "for (const id of ['256#', '257#', '258#']) { await PowerPoint.run(async (c) => { await pause(); c.presentation.slides.getItem(id).delete(); }); }";
+  setTimeout(() => stop.abort(), 45);
+  const r = await runStep(code, ['256#', '257#', '258#'], { signal: stop.signal });
+  assert.equal(r.ok, false);
+  const left = deck.slides.length;
+  await new Promise((ok) => setTimeout(ok, 120));
+  assert.equal(deck.slides.length, left);
+  assert.ok(left >= 2, `${left} left`);
+});

@@ -159,6 +159,19 @@ Claude says what it changed and where. In PowerPoint it also gets a picture of e
 
 Look at the document yourself before you save or send it.
 
+### Undo a change
+
+**PowerPoint:** after a request that changed slides, a **Restore slides** button appears under the answer. It puts those slides back as they were before the request and removes the slides Claude added.
+
+![The Restore slides button under Claude's answer](images/restore.png)
+
+- Only the latest request that changed slides can be restored. The button is gone once a newer request changes slides, or when you start a new chat or close the pane.
+- Your own edits to the same slides after the request are lost too. Slides you added yourself stay, unless you added them at the very moment Claude was adding slides too.
+- Comments and similar extras on a restored slide may be lost, because PowerPoint puts back a copy.
+- It needs a recent PowerPoint or PowerPoint on the web.
+
+**Word and Excel:** press `⌘ + Z`, several times if Claude ran several steps.
+
 ### Draw diagrams in PowerPoint
 
 Describe the content, or ask Claude to turn a slide's text into a diagram. The add-in does the layout itself, so boxes line up, nothing overlaps and the colours come from your theme.
@@ -204,7 +217,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 
 ## 8. Safety and privacy
 
-- **Save a copy before large edits.** Not every change can be undone with `⌘ + Z`.
+- **Save a copy before large edits.** [Undo](#undo-a-change) does not bring back everything.
 - **What Claude reads is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
 - **Chat history stays on your computer,** in `~/.claude/projects`, and can include document content.
 - **Claude in the pane works only on the open document.** It cannot run commands, read other files or use connectors.

@@ -66,6 +66,12 @@ main > * { flex: none; max-width: 100%; }
 .ask button { padding: 5px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--fg); }
 .ask button:first-child { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
+.restore { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
+.restore button { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--fg); }
+.restore button:hover:not(:disabled) { border-color: var(--accent); }
+.restore button:disabled { opacity: .5; cursor: default; }
+.restore svg { width: 16px; height: 16px; }
+
 .spin { flex: none; width: 14px; height: 14px; margin: 0 1px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
 .working { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
 @keyframes spin { to { transform: rotate(1turn); } }

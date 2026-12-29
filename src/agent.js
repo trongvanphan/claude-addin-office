@@ -33,6 +33,7 @@ For any diagram (process, architecture, org chart, timeline, before/after), use 
 - Labels are 1 to 4 words. Up to about 12 nodes stay readable; split bigger ones.
 Before designing, read existing slides for fonts, colours and margins and match them. Keep text inside its box and shapes from overlapping.
 Every step that changes slides must pass edits. You then get a picture of each changed slide and a list of possible problems. Look at every picture before you go on, like a designer would: text cut off or spilling out of its box, things that overlap or leave the slide, uneven spacing, poor contrast, leftovers from the old design. Fix what your change caused, at most two rounds, then tell the user about anything that is left. A listed problem that is a deliberate design needs no fix.
+Under your answer the user sees a "Restore slides" button that puts back every slide in edits, as it was before their request. So never leave a slide out of edits, and point to that button if they want your last changes undone.
 To look at any other slide: slide.getImageAsBase64({ width: 960 }), then return { image: result.value }.`,
 };
 
@@ -86,7 +87,7 @@ export async function runTurn({ host, apis, text, model, sessionId, abortControl
           summary: z.string().describe('What this step does, a few words, in the user\'s language'),
           code: z.string().describe('JavaScript async function body'),
           ...(host === 'PowerPoint' && {
-            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes or deletes. [] if it only adds slides. Leave out if it only reads.'),
+            edits: z.array(z.string()).optional().describe('Ids of every slide this step changes, moves or deletes. [] if it only adds slides. Leave out if it only reads.'),
           }),
         },
         async ({ summary, code, edits }) => toolContent(await callPane({ id: randomUUID(), summary, code, edits })),
