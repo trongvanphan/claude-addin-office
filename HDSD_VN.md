@@ -277,7 +277,9 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 | Khung chat trắng hoặc báo không an toàn | Kiểm tra server đang chạy, chạy lại `npm run setup`, rồi thoát hẳn Office và mở lại |
 | Không thấy **Claude-office** trong menu | Trên máy: thoát hẳn app bằng `⌘ + Q` rồi mở lại. Trên web: upload lại `manifest.xml` |
 | Trên web vẫn hiện tên hoặc icon cũ | Upload lại `manifest.xml` rồi tải lại trang |
-| Lỗi đăng nhập hoặc hết hạn mức | Chạy `claude` trong Terminal để đăng nhập lại hoặc xem thông báo |
+| `Claude Code is not signed in` hoặc `Claude does not accept your sign-in` | Chạy `claude` trong Terminal rồi đăng nhập lại |
+| `Your Claude usage limit is reached until …` | Bạn hết hạn mức. Đến giờ ghi trong thông báo, Claude tự làm tiếp; không muốn chờ thì bấm Stop |
+| `No connection to Claude. Trying again` | Kiểm tra mạng hoặc VPN |
 | Claude nói phiên bản Office không hỗ trợ | Cập nhật Office, hoặc mở file bằng Office trên web |
 | Một bước chạy quá lâu | Bấm nút dừng, rồi yêu cầu phần nhỏ hơn |
 

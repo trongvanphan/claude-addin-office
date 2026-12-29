@@ -1,15 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { makeAutostart, makePlist, nodePath } from '../scripts/autostart.js';
-
-const repo = fileURLToPath(new URL('../', import.meta.url));
-const freePort = () => new Promise((resolve) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+import { copyProject, freePort } from './project.js';
 
 test('the login item is valid and passes on only what the network needs', (t) => {
   const text = makePlist({ label: 'a', node: '/n', app: '/Users/x/A & B', log: '/l', env: { HTTPS_PROXY: 'http://p?a=1&b=<2>', ANTHROPIC_API_KEY: 'secret', PATH: '/x' } });
@@ -41,10 +38,7 @@ test('a Homebrew update does not break the path to Node', (t) => {
 async function setup(t) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'auto-')));
   const root = join(dir, 'Documents/project'), folder = join(dir, 'Application Support/claude-office');
-  mkdirSync(join(root, 'certs'), { recursive: true });
-  for (const part of ['package.json', 'src', 'public', 'scripts']) cpSync(join(repo, part), join(root, part), { recursive: true });
-  symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'));
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-keyout', join(root, 'certs/key.pem'), '-out', join(root, 'certs/cert.pem'), '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'ignore' });
+  copyProject(root);
   const port = await freePort();
   const calls = [];
   let job = null;

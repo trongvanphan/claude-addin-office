@@ -1,5 +1,6 @@
 // Opens the real pane in headless Chrome, with a stand-in for Office.js. No package needed: Node speaks
 // to Chrome over a WebSocket. `run` takes the place of Claude, so a test decides which steps arrive.
+// With `url`, the pane comes from a server that already runs.
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -17,14 +18,17 @@ export const chromePath = [
 
 const fake = ['./fake-powerpoint.js', './fake-word.js'].map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')).join('\n');
 
-export async function openPane({ run, host = 'PowerPoint', files = [], version = 10, setup = '', width = 340, height = 720, dark = false, render }) {
-  const server = createServer();
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const { port } = server.address();
+export async function openPane({ url, run, host = 'PowerPoint', files = [], version = 10, setup = '', width = 340, height = 720, dark = false, render }) {
   const profile = mkdtempSync(join(tmpdir(), 'pane-'));
-  server.on('request', makeHandler({ port, run, chats: join(profile, 'chats') }));
+  const server = createServer();
+  if (!url) {
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    const { port } = server.address();
+    server.on('request', makeHandler({ port, run, chats: join(profile, 'chats') }));
+    url = `http://localhost:${port}/`;
+  }
 
-  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-gpu', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const chrome = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', '--no-first-run', '--disable-gpu', '--ignore-certificate-errors', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const gone = new Promise((r) => chrome.once('exit', r));
   const debugPort = await new Promise((resolve, reject) => {
     let out = '';
@@ -78,7 +82,7 @@ export async function openPane({ run, host = 'PowerPoint', files = [], version =
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: false });
   if (dark) await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   const load = async () => {
-    await cdp('Page.navigate', { url: `http://localhost:${port}/` });
+    await cdp('Page.navigate', { url });
     await until("document.getElementById('send')?.disabled === false");
   };
   await load();
