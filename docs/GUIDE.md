@@ -24,16 +24,7 @@ It suits you if you use a Mac, have a paid Claude plan and want an AI assistant 
 
 ## 1. How it works
 
-```
-┌─────────────── Your computer ──────────────┐
-│                                            │
-│  Word / Excel / PowerPoint                 │
-│  ┌──────────────┐      ┌────────────────┐  │      ┌───────────┐
-│  │  Chat pane   │ ◀──▶ │ Small server   │ ◀┼────▶ │  Claude   │
-│  │ reads, edits │      │ (npm start)    │  │      │(Anthropic)│
-│  └──────────────┘      └────────────────┘  │      └───────────┘
-└────────────────────────────────────────────┘
-```
+![Your document, the chat pane, the small server on your computer, and Claude](images/how-it-works.png)
 
 1. You type a request in the pane.
 2. The server on your computer passes it to Claude, using your own Claude account.
@@ -166,6 +157,24 @@ Steps that only read also need approval, because Claude has to read before it ca
 
 Claude says what it changed and where. Look at the document yourself before you save or send it.
 
+### Draw diagrams in PowerPoint
+
+Describe the content, or ask Claude to turn a slide's text into a diagram. The add-in does the layout itself, so boxes line up, nothing overlaps and the colours come from your theme.
+
+![Four diagrams: a flow with a decision, a layered architecture, a timeline and a before/after comparison](images/diagrams.png)
+
+| Type | Good for |
+|---|---|
+| Flow | Processes, decisions, how systems call each other, org charts |
+| Layers | Architecture with levels, such as clients, API, services and data |
+| Timeline | Plans and milestones |
+| Comparison | Before and after, or two to four options |
+
+The result is made of normal PowerPoint shapes, so you can still edit the text, colours and positions. The arrows are attached to the boxes and are meant to follow when you move one.
+
+- To draw on an existing slide, Claude puts a copy with the diagram in its place and removes the original. **Comments on that slide may be lost**, so ask for a new slide if you need to keep them.
+- Drawing on an existing slide needs a recent PowerPoint or PowerPoint on the web. Older versions can still add a new slide with a diagram.
+
 ### Requests to try
 
 | App | Request |
@@ -176,6 +185,8 @@ Claude says what it changed and where. Look at the document yourself before you 
 | Word | `Summarize this document in 5 points` |
 | Word | `Make the selected text shorter and more formal` |
 | Word | `Turn the three selected paragraphs into a comparison table` |
+| PowerPoint | `Turn the text on this slide into a flowchart` |
+| PowerPoint | `Add a slide with our architecture: web and mobile call an API gateway, which calls Orders and Payments` |
 | PowerPoint | `Make slide 5 more visual, in the style of slide 4` |
 | PowerPoint | `Add a final slide that summarizes slides 1 to 20` |
 | PowerPoint | `Add a slide with a column chart: Jan=100, Feb=250, Mar=175` |

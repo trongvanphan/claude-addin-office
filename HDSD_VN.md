@@ -25,16 +25,7 @@ Phù hợp nếu bạn dùng Mac, có gói Claude trả phí và muốn trợ l�
 
 ## 1. Cách hoạt động
 
-```
-┌─────────────── Máy của bạn ────────────────┐
-│                                            │
-│  Word / Excel / PowerPoint                 │
-│  ┌──────────────┐      ┌────────────────┐  │      ┌───────────┐
-│  │  Khung chat  │ ◀──▶ │ Server nhỏ     │ ◀┼────▶ │  Claude   │
-│  │ đọc, sửa file│      │ (npm start)    │  │      │(Anthropic)│
-│  └──────────────┘      └────────────────┘  │      └───────────┘
-└────────────────────────────────────────────┘
-```
+![Tài liệu của bạn, khung chat, server nhỏ trên máy bạn và Claude](docs/images/how-it-works-vi.png)
 
 1. Bạn gõ yêu cầu trong khung chat.
 2. **Server** trên máy bạn chuyển yêu cầu tới Claude, bằng tài khoản Claude của chính bạn.
@@ -167,6 +158,24 @@ Ngay cả bước chỉ đọc cũng cần duyệt, vì Claude phải đọc th�
 
 Claude nói rõ đã sửa gì và ở đâu. Hãy nhìn lại tài liệu trước khi lưu hoặc gửi đi.
 
+### Vẽ sơ đồ trong PowerPoint
+
+Bạn chỉ cần tả nội dung, hoặc bảo Claude biến phần chữ trên slide thành sơ đồ. Add-in tự dàn trang nên các ô thẳng hàng, không đè nhau và dùng đúng màu theme của bạn.
+
+![Bốn loại sơ đồ: quy trình có rẽ nhánh, kiến trúc nhiều tầng, dòng thời gian và so sánh trước sau](docs/images/diagrams.png)
+
+| Loại | Hợp với |
+|---|---|
+| Luồng (flow) | Quy trình, rẽ nhánh, các hệ thống gọi nhau, sơ đồ tổ chức |
+| Tầng (layers) | Kiến trúc nhiều tầng, như ứng dụng, API, dịch vụ, dữ liệu |
+| Dòng thời gian (timeline) | Kế hoạch, các mốc |
+| So sánh (comparison) | Trước và sau, hoặc hai đến bốn phương án |
+
+Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa được chữ, màu và vị trí. Mũi tên được gắn vào ô, để khi bạn kéo ô thì mũi tên đi theo.
+
+- Khi vẽ lên slide có sẵn, Claude thay slide đó bằng một bản sao có sơ đồ rồi xoá bản gốc. **Comment trên slide đó có thể bị mất.** Nếu cần giữ, hãy yêu cầu vẽ ở slide mới.
+- Vẽ lên slide có sẵn cần PowerPoint bản mới hoặc PowerPoint trên web. Bản cũ hơn vẫn thêm được slide mới có sơ đồ.
+
 ### Ví dụ để thử
 
 | App | Câu lệnh |
@@ -177,6 +186,8 @@ Claude nói rõ đã sửa gì và ở đâu. Hãy nhìn lại tài liệu trư�
 | Word | `Tóm tắt tài liệu này trong 5 ý` |
 | Word | `Viết lại đoạn đang chọn cho ngắn và trang trọng hơn` |
 | Word | `Tạo bảng so sánh từ ba đoạn đang chọn` |
+| PowerPoint | `Biến phần chữ trên slide này thành sơ đồ quy trình` |
+| PowerPoint | `Thêm slide vẽ kiến trúc: web và mobile gọi API gateway, gateway gọi Orders và Payments` |
 | PowerPoint | `Làm slide 5 trực quan hơn, giữ phong cách của slide 4` |
 | PowerPoint | `Thêm slide cuối tóm tắt slide 1 đến 20` |
 | PowerPoint | `Thêm slide có biểu đồ cột: T1=100, T2=250, T3=175` |
