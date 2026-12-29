@@ -8,25 +8,27 @@
   // sync() stays replaced, because code that nobody waited for can still call it later.
   const originals = new WeakMap(); // context -> its own sync, for a context that a later step uses again
   function guard(api, isOver, busy) {
+    const track = (work) => {
+      busy.add(work);
+      const done = () => busy.delete(work);
+      work.then(done, done);
+      return work;
+    };
     const run = (...args) => {
       const batch = args.pop();
-      return api.run(...args, async (context) => {
+      return track(api.run(...args, async (context) => {
         const original = originals.get(context) ?? context.sync;
         originals.set(context, original);
         context.sync = (value) => {
           if (isOver()) return Promise.reject(new Error('Step was stopped'));
-          const work = Promise.resolve(original.call(context, value));
-          busy.add(work);
-          const done = () => busy.delete(work);
-          work.then(done, done);
-          return work;
+          return track(Promise.resolve(original.call(context, value)));
         };
         if (isOver()) throw new Error('Step was stopped');
         const value = await batch(context);
         // Office sends what is still waiting when the batch returns, so a stopped step must not return.
         if (isOver()) throw new Error('Step was stopped');
         return value;
-      });
+      }));
     };
     return Object.create(api, { run: { value: run } });
   }
@@ -43,15 +45,15 @@
   }
 
   // Calls that change a deck. A step that has one must say which slides it changes, so they can be shown afterwards.
-  const CHANGES = /\bdrawDiagram\(|\bslides\.add\(|\.(insertSlidesFromBase64|delete|clear|moveTo|applyLayout|applyTo|setZOrder|setSolidColor|addTextBox|addGeometricShape|addLine|addTable|addGroup|ungroup|deleteText)\(|\.(text|left|top|width|height|rotation|visible|bold|size|color)\s*[-+*/]?=(?![=>])|\bObject\.assign\((?!\s*\{)/;
+  const CHANGES = /\bdrawDiagram\(|\bslides\.add\(|\.(insertSlidesFromBase64|delete|clear|moveTo|applyLayout|applyTo|setZOrder|setSolidColor|addTextBox|addGeometricShape|addLine|addTable|addGroup|ungroup|deleteText|setImage)\(|\.(text|left|top|width|height|rotation|visible|bold|italic|underline|size|color|font\.name)\s*[-+*/]?=(?![=>])|\bObject\.assign\((?!\s*\{)/;
   const CHANGES_WORD = /\.(insert\w+|delete|clear|acceptAll\w*|rejectAll\w*)\(/;
 
   /**
    * Runs one step. `edits` lists the slides a PowerPoint step changes ([] when it only adds slides);
    * after such a step the result also holds pictures of the slides as they are now.
-   * `afterCode` runs between the code and the pictures.
+   * `onStart` tells that the code really starts, and `afterCode` runs between the code and the pictures.
    */
-  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [], afterCode }) {
+  async function runCode(code, { hostName, signal, limit = 180000, edits, attachments = [], onStart, afterCode }) {
     const deck = hostName === 'PowerPoint';
     if (deck && !edits && CHANGES.test(code)) {
       return { ok: false, error: 'Not run: this step looks like it changes slides. Call it again with "edits": the ids of the slides it changes or deletes, or [] if it only adds slides.' };
@@ -60,7 +62,7 @@
       return { ok: false, error: 'Not run: this step looks like it changes the document. Call it again with "edits": true.' };
     }
     let over = false, timer;
-    const busy = new Set(); // sync() calls that are still running
+    const busy = new Set(); // run() and sync() calls that are still running
     const api = guard(globalThis[hostName], () => over, busy);
     const stopped = new Promise((resolve) => {
       const end = (error) => { over = true; resolve({ ok: false, error }); };
@@ -82,8 +84,9 @@
           },
         };
         const before = deck && edits ? await slideTools.ids(api) : null;
+        onStart?.();
         const value = await new AsyncFunction(hostName, ...Object.keys(helpers), code)(api, ...Object.values(helpers));
-        // forEach(async ...) returns before its work is done. Wait for that work too.
+        // forEach(async ...) and a run() without await return before their work is done. Wait for that work too.
         while (busy.size) { await Promise.allSettled(busy); await new Promise((r) => { setTimeout(r); }); }
         clearTimeout(timer); // the step is done; taking pictures has its own limit
         await afterCode?.();

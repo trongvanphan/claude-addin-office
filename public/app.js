@@ -189,7 +189,7 @@ async function handleTool(e, signal, list, { undo, tracker }) {
   if (!(await allowed(Boolean((tracker && e.edits !== false) || (undo && slideTools.canUndo() && !undo.lost))))) result = DECLINED;
   else if (!signal.aborted) {
     const changes = undo && e.edits;
-    let noted;
+    let started = false, noted;
     // Once, and never in the way of the answer.
     const note = () => (noted ??= undo.after().catch(() => {}).then(() => {
       if (!e.edits.length && !undo.any) return; // nothing changed
@@ -198,14 +198,15 @@ async function handleTool(e, signal, list, { undo, tracker }) {
     }));
     try {
       const uncopied = changes ? await undo.before(e.edits, e.code) : [];
-      if (uncopied.length && !(await allowed(false))) result = DECLINED;
+      if (signal.aborted) result = { ok: false, error: 'Stopped by the user' }; // before a question that nobody would answer
+      else if (uncopied.length && !(await allowed(false))) result = DECLINED;
       else {
         // A step that only reads needs no tracking. If Claude does not say, assume that it writes.
         if (e.edits !== false) {
           await tracker?.before().catch((err) => { throw new Error(`Track Changes could not be turned on: ${err.message}. Tell the user; they can turn off "Track changes" under the message box.`); });
         }
-        result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures, afterCode: changes && note });
-        if (changes) await note(); // also when the step failed or was stopped halfway
+        result = await runner.runCode(e.code, { hostName: host, signal, edits: e.edits, attachments: pictures, onStart: () => { started = true; }, afterCode: changes && note });
+        if (changes && started) await note(); // also when the step failed or was stopped halfway
       }
     } catch (err) {
       result = { ok: false, error: `Not run: ${err.message}` };

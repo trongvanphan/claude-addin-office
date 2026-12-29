@@ -139,7 +139,7 @@
 
   /**
    * Remembers how slides were before Claude changed them, for one user request.
-   * Call before() and after() around every step that changes slides.
+   * Call before() and after() around every step that changes slides. Without after(), the step did not run.
    */
   function makeUndo(api, patience = 60000) {
     const saved = new Map(); // slide id -> its copy
@@ -147,7 +147,9 @@
     const lost = new Set(); // changed or deleted without a copy
     const order = []; // every slide seen, in the order of the deck before the first step
     const newId = new Map(); // slide id -> id of the restored slide
-    let start = [], uncopied = [], adds = false, moved = false;
+    let start = [], copies = new Map(), uncopied = [], adds = false, moved = false;
+    // When a slide without a copy is gone, a new one may be all that is left of it, so Restore must not remove any.
+    const spareNew = (now) => { if ([...lost].some((id) => !now.includes(id))) added.clear(); };
 
     return {
       get any() { return canUndo() && saved.size + added.size > 0; },
@@ -156,6 +158,7 @@
       /** Returns the ids of slides that could not be copied. Throws when the step must not run. */
       async before(edits, code) {
         uncopied = [];
+        const taken = copies = new Map();
         start = await within(patience, () => ids(api));
         start.forEach((id, i) => { if (!order.includes(id)) order.splice(i ? order.indexOf(start[i - 1]) + 1 : 0, 0, id); });
         const unknown = edits.filter((id) => !start.includes(id));
@@ -171,7 +174,7 @@
             return jobs.map((j) => j.value);
           });
           // Once it is late the step runs, so this copy may already hold its changes.
-          if (!late) some.forEach((id, i) => saved.set(id, files[i]));
+          if (!late) some.forEach((id, i) => taken.set(id, files[i]));
         };
         const need = [...new Set(edits)].filter((id) => !saved.has(id) && !added.has(id) && !lost.has(id));
         try {
@@ -183,16 +186,18 @@
             }
           });
         } catch { late = true; }
-        return uncopied = need.filter((id) => !saved.has(id));
+        return uncopied = need.filter((id) => !taken.has(id));
       },
 
       async after() {
+        for (const [id, file] of copies) saved.set(id, file);
         for (const id of uncopied) lost.add(id);
         const now = await within(patience, () => ids(api));
+        for (const id of start) if (!now.includes(id) && !saved.has(id) && !added.has(id)) lost.add(id);
         if (adds) for (const id of now) if (!start.includes(id)) added.add(id);
+        spareNew(now);
         const kept = now.filter((id) => start.includes(id));
         if (start.filter((id) => now.includes(id)).some((id, i) => id !== kept[i])) moved = true;
-        for (const id of start) if (!now.includes(id) && !saved.has(id) && !added.has(id)) lost.add(id);
       },
 
       // Puts the saved slides back where they were and removes the ones Claude added.
@@ -205,7 +210,7 @@
         for (const [id, file] of [...saved].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))) {
           const ahead = order.slice(0, order.indexOf(id)).reverse();
           const here = now.includes(id);
-          const target = here && !moved ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a));
+          const target = here && !moved ? id : ahead.map((a) => newId.get(a) || a).find((a) => now.includes(a) && !added.has(a)); // Claude may have moved the ones it added
           // Keeping the source formatting would copy the theme into the deck, so do it only when themes can differ.
           presentation.insertSlidesFromBase64(file, { formatting: here || oneTheme ? 'UseDestinationTheme' : 'KeepSourceFormatting', targetSlideId: target });
           await context.sync();
@@ -217,6 +222,7 @@
           if (here) presentation.slides.getItem(id).delete();
           now = await list();
         }
+        spareNew(now);
         for (const id of added) if (now.includes(id)) presentation.slides.getItem(id).delete();
         await context.sync();
         added.clear();

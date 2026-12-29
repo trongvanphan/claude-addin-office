@@ -28,6 +28,9 @@ test('deletes are asked about, unless they can be taken back', () => {
     assert.match(findRisk({ code }, deck), /deletes a slide/, code);
   }
   assert.ok(findRisk({ code: 'shape.delete()' }, { ...deck, undoable: false }));
+  const draw = { code: "return await drawDiagram({ onSlide: id, replaces: ['3'], type: 'flow', nodes })" };
+  assert.equal(findRisk(draw, deck), null);
+  assert.ok(findRisk(draw, { ...deck, undoable: false }), 'it removes shapes');
 });
 
 test('a deleted slide is found by what the name stands for', () => {
@@ -39,6 +42,8 @@ test('a deleted slide is found by what the name stands for', () => {
     'const list = c.presentation.slides; const old = list.items.filter((x) => x.id > 3); for (const d of old) { d.shapes.load("items"); d.delete(); }',
     'const sel = c.presentation.getSelectedSlides(); sel.items[0].delete()',
     'slides.getItem(String(ids[0])).delete()',
+    'slides.items.forEach(function (s) { s.shapes.load("items"); s.delete(); })',
+    'for (const [i, s] of slides.items.entries()) { if (i > 2 && !s.shapes.items.length) s.delete(); }',
     'x.delete()',
   ]) assert.match(findRisk({ code }, deck) || '', /deletes a slide/, code);
   for (const code of [
@@ -46,6 +51,7 @@ test('a deleted slide is found by what the name stands for', () => {
     'slide.shapes.items.forEach((s) => { if (s.name === "x") s.delete(); })',
     'const old = shapes.items.find((x) => x.name === "Old"); old.delete()',
     'const { items } = shapes; items[0].delete()',
+    'shapes.items.forEach(function (s) { if (s.name.includes("slide")) { s.delete(); } })',
     'seen.delete(id)',
   ]) assert.equal(findRisk({ code }, deck), null, code);
 });
@@ -56,7 +62,7 @@ test('what Track Changes cannot undo is asked about', () => {
 });
 
 test('words and patterns that only look like a hidden call are left alone', () => {
-  for (const code of ["r.values = [['Azure Function']]", 'const m = text.match(/[A-Z](\\d+)/); return m[1]']) assert.equal(findRisk({ code }, excel), null, code);
+  for (const code of ["r.values = [['Azure Function']]", 'const m = text.match(/[A-Z](\\d+)/); return m[1]', 'x.filter((v) => /[A-Z](\\d+)/.test(v))', 'return /[a-z](x)/.test(v)']) assert.equal(findRisk({ code }, excel), null, code);
 });
 
 test('hidden calls and warnings from Claude always count', () => {
