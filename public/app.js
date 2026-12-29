@@ -316,7 +316,9 @@ async function send(text) {
   const time = make('span', '', 'Thinking…');
   working.append(make('span', 'spin'), time);
   const began = Date.now();
-  const clock = setInterval(() => { time.textContent = `Working… ${Math.round((Date.now() - began) / 1000)}s`; }, 1000);
+  let waiting = ''; // why there is no answer yet, if Claude Code said so
+  const tick = () => { time.textContent = `${waiting || 'Working…'} ${Math.round((Date.now() - began) / 1000)}s`; };
+  const clock = setInterval(tick, 1000);
 
   const undo = host === 'PowerPoint' ? slideTools.makeUndo(PowerPoint) : null;
   const track = !$('track-option').hidden && $('track').checked;
@@ -335,6 +337,8 @@ async function send(text) {
     }
 
     for await (const e of lines(res.body)) {
+      if (e.type === 'waiting') { waiting = e.text; tick(); }
+      else if (e.type !== 'ping') waiting = '';
       if (e.type === 'session') sessionId = e.sessionId;
       else if (e.type === 'text_start') { bot = null; md = ''; }
       else if (e.type === 'text') {

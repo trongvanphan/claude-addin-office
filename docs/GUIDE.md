@@ -276,7 +276,9 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 | Blank pane or a security warning | Check that the server is running, run `npm run setup` again, then quit and reopen Office |
 | No **Claude-office** in the menu | On a Mac, quit the app with `⌘ + Q` and reopen it. On the web, upload `manifest.xml` again |
 | Old name or icon on the web | Upload `manifest.xml` again and reload the page |
-| Sign-in or usage limit error | Run `claude` in Terminal to sign in again or read the message |
+| `Claude Code is not signed in` or `Claude does not accept your sign-in` | Run `claude` in Terminal and sign in again |
+| `Your Claude usage limit is reached until …` | Claude goes on by itself at that time. Press Stop if you do not want to wait |
+| `No connection to Claude. Trying again` | Check your internet connection or VPN |
 | Claude says your Office version lacks something | Update Office, or open the file in Office on the web |
 | A step takes too long | Press Stop, then ask for a smaller part |
 

@@ -38,7 +38,8 @@ This is a personal project, not affiliated with Anthropic or Microsoft.
 - `public/`: the chat pane. `runner.js` runs each step with a time limit, `files.js` reads attached files, `slides.js` reads slides and takes pictures of the changed ones, `tracking.js` turns on Track Changes in Word, `risk.js` decides which steps to ask about, `diagram.js` lays out diagrams and writes them as slide XML.
 - `scripts/setup.js`: creates the certificate and installs the manifest.
 - `scripts/autostart.js`: starts the server at login. It runs a copy in `~/Library/Application Support/claude-office`, because macOS keeps login items out of folders such as Documents.
-- `npm test`: tests. The pane tests open the real pane in headless Chrome, with stand-ins for Claude and Office; they are skipped if Chrome is not installed.
+- `npm test`: tests. The pane tests open the real pane in headless Chrome, with stand-ins for Claude and Office; they are skipped if Chrome is not installed. The end-to-end tests also run the real server and the real Claude Code, with a stand-in for the Claude API.
+- `npm run e2e`: the end-to-end tests once more, plus two with the real Claude. They use your sign-in and a little of your usage limit. Office is still a stand-in, so try a release in the real apps too.
 
 ## License
 

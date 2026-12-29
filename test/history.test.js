@@ -207,6 +207,23 @@ test('Claude that does not start is given up, and Stop still reaches it', async 
 
 const options = { skip: !chromePath && !process.env.CI && 'Chrome is not installed', timeout: 60000 };
 
+test('the user learns why Claude does not answer yet', async () => {
+  const sent = [];
+  const retry = { type: 'system', subtype: 'api_retry', attempt: 2, max_retries: 10, retry_delay_ms: 1 };
+  async function* run() {
+    yield { ...retry, error_status: null };
+    yield { ...retry, error_status: 529 };
+    yield { ...retry, error_status: 429, usage_limit: { resets_at: new Date(2030, 0, 7, 14, 30).getTime() / 1000 } };
+    yield { type: 'result', is_error: true, result: 'Not logged in · Please run /login' };
+  }
+  await assert.rejects(runTurn({ host: 'Word', apis: 'x', text: 'hi', abortController: new AbortController(), send: (e) => sent.push(e), callPane() {}, run }), /Open Terminal/);
+  assert.deepEqual(sent.map((e) => e.text), [
+    'No connection to Claude. Trying again (2 of 10).',
+    'Claude has a problem. Trying again (2 of 10).',
+    'Your Claude usage limit is reached until Mon 02:30 PM. Waiting. Press Stop to give up.',
+  ]);
+});
+
 test('the pane asks Office for the address each time, because it changes with "Save as"', options, async (t) => {
   const asked = [];
   const pane = await openPane({

@@ -124,6 +124,17 @@ export async function runTurn({ text, earlier, sessionId, fork, ...rest }) {
   }
 }
 
+// Claude Code tries again by itself when a request fails: for minutes, or for hours when it waits for the
+// usage limit. The user has to know what the pane is waiting for.
+function whyWaiting({ attempt, max_retries: max, error_status: status, usage_limit: limit }) {
+  if (limit) {
+    const until = new Date(limit.resets_at * 1000).toLocaleString('en', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    return `Your Claude usage limit is reached until ${until}. Waiting. Press Stop to give up.`;
+  }
+  const why = { 401: 'Claude does not accept your sign-in', 429: 'Claude gets too many requests' }[status] || (status ? 'Claude has a problem' : 'No connection to Claude');
+  return `${why}. Trying again (${attempt} of ${max}).`;
+}
+
 async function ask({ host, apis, text, attachments, track, model, sessionId, fork, abortController, send, callPane, run = query, startLimit = 60000 }) {
   const cwd = workspace(); // an empty folder, so no project files or CLAUDE.md leak into the conversation
   mkdirSync(cwd, { recursive: true });
@@ -193,8 +204,11 @@ async function ask({ host, apis, text, attachments, track, model, sessionId, for
         const e = m.event;
         if (e.type === 'content_block_start' && e.content_block.type === 'text') send({ type: 'text_start' });
         if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') send({ type: 'text', text: e.delta.text });
+      } else if (m.type === 'system' && m.subtype === 'api_retry') {
+        send({ type: 'waiting', text: whyWaiting(m) });
       } else if (m.type === 'result' && m.is_error) {
         problem = m.result || m.errors?.join('\n') || m.subtype;
+        if (/^Not logged in/.test(problem)) problem = 'Claude Code is not signed in on this computer. Open Terminal, type "claude", sign in, and send your message again.';
       }
     }
   } catch (e) {
