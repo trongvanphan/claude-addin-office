@@ -159,6 +159,21 @@ Claude says what it changed and where. In PowerPoint it also gets a picture of e
 
 Look at the document yourself before you save or send it.
 
+### Attach files and pictures
+
+Click the paperclip, drop files onto the pane, or paste a screenshot with `⌘ + V`. Then say what to do with them, for example "make 5 slides from this PDF" or "redraw the diagram in this picture".
+
+![Two attached files above the message box](images/attach.png)
+
+| File | What Claude gets |
+|---|---|
+| Pictures (PNG, JPEG, GIF, WebP) | The picture. Claude can also place it in your document |
+| PDF | Text and pages as pictures, so scans work too. Up to 100 pages, or 600 with some models; no password |
+| Word, Excel, PowerPoint (docx, xlsx, pptx) | Text only, without pictures, charts or layout. Save it as PDF if those matter |
+| Text (txt, md, csv, json, code) | The text |
+
+One message can hold up to 20 files, 20 MB together. Attached files are sent to Anthropic with your message.
+
 ### Undo a change
 
 **PowerPoint:** after a request that changed slides, a **Restore slides** button appears under the answer. It puts those slides back as they were before the request and removes the slides Claude added.
@@ -200,6 +215,8 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 | Word | `Summarize this document in 5 points` |
 | Word | `Make the selected text shorter and more formal` |
 | Word | `Turn the three selected paragraphs into a comparison table` |
+| Any, with a file | `Summarize this PDF in the open document` |
+| PowerPoint, with a picture | `Redraw the diagram in this picture on a new slide` |
 | PowerPoint | `Turn the text on this slide into a flowchart` |
 | PowerPoint | `Add a slide with our architecture: web and mobile call an API gateway, which calls Orders and Payments` |
 | PowerPoint | `Make slide 5 more visual, in the style of slide 4` |
@@ -218,9 +235,9 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 ## 8. Safety and privacy
 
 - **Save a copy before large edits.** [Undo](#undo-a-change) does not bring back everything.
-- **What Claude reads is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
+- **What Claude reads, and every file you attach, is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
 - **Chat history stays on your computer,** in `~/.claude/projects`, and can include document content.
-- **Claude in the pane works only on the open document.** It cannot run commands, read other files or use connectors.
+- **Claude in the pane works only on the open document.** Apart from the files you attach, it cannot read other files. It cannot run commands or use connectors.
 - **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Turn on **Approve steps**.
 
 ## 9. Troubleshooting

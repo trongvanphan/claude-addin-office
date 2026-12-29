@@ -17,6 +17,7 @@ const FILES = {
   '/runner.js': 'public/runner.js',
   '/slides.js': 'public/slides.js',
   '/diagram.js': 'public/diagram.js',
+  '/files.js': 'public/files.js',
   '/style.css': 'public/style.css',
   '/icon-16.png': 'public/icon-16.png',
   '/icon-32.png': 'public/icon-32.png',
@@ -24,6 +25,7 @@ const FILES = {
   '/icon-80.png': 'public/icon-80.png',
   '/vendor/marked.js': 'node_modules/marked/lib/marked.umd.js',
   '/vendor/purify.js': 'node_modules/dompurify/dist/purify.min.js',
+  '/vendor/jszip.js': 'node_modules/jszip/dist/jszip.min.js',
   '/vendor/pptxgen.js': 'node_modules/pptxgenjs/dist/pptxgen.bundle.js',
 };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
@@ -45,14 +47,30 @@ const MODELS = new Set(['opus', 'sonnet', 'haiku']);
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_BODY = 30 * 1024 * 1024;
 
+const PICTURES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
 const fail = (status, message) => Object.assign(new Error(message), { status });
+
+// Rebuilds the list from known fields only, so nothing else can reach the request to Claude.
+function checkAttachments(list = []) {
+  if (!Array.isArray(list) || list.length > 20) throw fail(400, 'Attach at most 20 files');
+  return list.map((a) => {
+    if (typeof a?.data !== 'string' || !a.data || typeof a.name !== 'string') throw fail(400, 'Bad attachment');
+    const name = a.name.replace(/[\u0000-\u001f"<>]/g, ' ').slice(0, 200);
+    if (a.kind === 'text') return { kind: 'text', name, data: a.data };
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(a.data)) throw fail(400, 'Bad attachment');
+    if (a.kind === 'pdf') return { kind: 'pdf', name, data: a.data };
+    if (a.kind === 'image' && PICTURES.has(a.mediaType)) return { kind: 'image', name, mediaType: a.mediaType, data: a.data };
+    throw fail(400, 'Bad attachment');
+  });
+}
 
 async function readJson(req) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > MAX_BODY) throw fail(413, 'Too large');
+    if (size > MAX_BODY) throw fail(413, 'These files are too large together. Attach fewer or smaller files.');
     chunks.push(c);
   }
   try {
@@ -76,6 +94,7 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
   async function chat(req, res) {
     const b = await readJson(req);
     if (typeof b.text !== 'string' || !b.text.trim()) throw fail(400, 'Empty message');
+    const attachments = checkAttachments(b.attachments);
     if (!HOSTS.has(b.host)) throw fail(400, 'Unknown host');
     if (b.model && !MODELS.has(b.model)) throw fail(400, 'Unknown model');
     if (b.sessionId && !UUID.test(b.sessionId)) throw fail(400, 'Bad session');
@@ -103,6 +122,7 @@ export function makeHandler({ port = PORT, run = runTurn } = {}) {
         host: b.host,
         apis: String(b.apis || 'unknown').slice(0, 500),
         text: b.text,
+        attachments,
         model: b.model || undefined,
         sessionId: b.sessionId || undefined,
         abortController, send, callPane,

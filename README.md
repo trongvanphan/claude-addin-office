@@ -23,7 +23,7 @@ Quit and reopen Word, Excel or PowerPoint, then choose **Home > Add-ins > Claude
 ## Before you use it
 
 - Each person runs their own copy with their own Claude account. Anthropic does not allow offering Claude sign-in or subscription limits to other people through your app; for that, switch to an API key.
-- Whatever Claude reads in the document is sent to Anthropic under your account.
+- Whatever Claude reads in the document, and every file you attach, is sent to Anthropic under your account.
 - Claude edits by running JavaScript (Office.js) in the pane. Turn on **Approve steps** to review each step first.
 
 This is a personal project, not affiliated with Anthropic or Microsoft.
@@ -32,7 +32,7 @@ This is a personal project, not affiliated with Anthropic or Microsoft.
 
 - `src/server.js`: HTTPS server that listens on `127.0.0.1` only.
 - `src/agent.js`: the prompt, the `run_office_js` tool and the Agent SDK call.
-- `public/`: the chat pane. `runner.js` runs each step with a time limit, `slides.js` reads slides and takes pictures of the changed ones, `diagram.js` lays out diagrams and writes them as slide XML.
+- `public/`: the chat pane. `runner.js` runs each step with a time limit, `files.js` reads attached files, `slides.js` reads slides and takes pictures of the changed ones, `diagram.js` lays out diagrams and writes them as slide XML.
 - `scripts/setup.js`: creates the certificate and installs the manifest.
 - `npm test`: tests. The pane tests open the real pane in headless Chrome, with stand-ins for Claude and Office; they are skipped if Chrome is not installed.
 

@@ -160,6 +160,21 @@ Claude nói rõ đã sửa gì và ở đâu. Trong PowerPoint, Claude còn nh�
 
 Bạn vẫn nên nhìn lại tài liệu trước khi lưu hoặc gửi đi.
 
+### Đính kèm file và hình
+
+Bấm biểu tượng kẹp giấy, kéo thả file vào khung chat, hoặc dán ảnh chụp màn hình bằng `⌘ + V`. Sau đó nói bạn muốn làm gì, ví dụ "làm 5 slide từ PDF này" hoặc "vẽ lại sơ đồ trong hình này".
+
+![Hai file đính kèm nằm trên ô nhập](docs/images/attach.png)
+
+| File | Claude nhận được |
+|---|---|
+| Hình (PNG, JPEG, GIF, WebP) | Tấm hình. Claude còn đặt được hình vào tài liệu của bạn |
+| PDF | Chữ và hình của từng trang, nên bản scan cũng đọc được. Tối đa 100 trang, một số model đọc được 600; không đặt mật khẩu |
+| Word, Excel, PowerPoint (docx, xlsx, pptx) | Chỉ phần chữ, không có hình, biểu đồ và bố cục. Nếu cần những thứ đó, hãy lưu thành PDF |
+| File chữ (txt, md, csv, json, code) | Nội dung chữ |
+
+Mỗi tin nhắn kèm được tối đa 20 file, tổng cộng 20 MB. File đính kèm được gửi tới Anthropic cùng tin nhắn.
+
 ### Hoàn tác
 
 **PowerPoint:** sau khi Claude sửa slide, nút **Restore slides** hiện ngay dưới câu trả lời. Bấm vào để trả các slide đó về như trước yêu cầu vừa rồi và gỡ những slide Claude đã thêm.
@@ -201,6 +216,8 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 | Word | `Tóm tắt tài liệu này trong 5 ý` |
 | Word | `Viết lại đoạn đang chọn cho ngắn và trang trọng hơn` |
 | Word | `Tạo bảng so sánh từ ba đoạn đang chọn` |
+| App nào cũng được, kèm file | `Tóm tắt PDF này vào tài liệu đang mở` |
+| PowerPoint, kèm hình | `Vẽ lại sơ đồ trong hình này ở một slide mới` |
 | PowerPoint | `Biến phần chữ trên slide này thành sơ đồ quy trình` |
 | PowerPoint | `Thêm slide vẽ kiến trúc: web và mobile gọi API gateway, gateway gọi Orders và Payments` |
 | PowerPoint | `Làm slide 5 trực quan hơn, giữ phong cách của slide 4` |
@@ -219,9 +236,9 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 ## 8. An toàn và quyền riêng tư
 
 - **Lưu một bản sao trước khi sửa lớn.** Phần [hoàn tác](#hoàn-tác) không khôi phục được mọi thứ.
-- **Phần Claude đọc sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
+- **Phần Claude đọc và mọi file bạn đính kèm sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
 - **Lịch sử chat nằm trên máy bạn**, trong `~/.claude/projects`, và có thể chứa nội dung tài liệu.
-- **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Nó không chạy được lệnh, không đọc được file khác và không dùng được connector.
+- **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Ngoài file bạn đính kèm, nó không đọc được file khác. Nó cũng không chạy được lệnh và không dùng được connector.
 - **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy bật **Approve steps**.
 
 ## 9. Xử lý lỗi
