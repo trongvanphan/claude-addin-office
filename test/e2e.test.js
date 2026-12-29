@@ -130,6 +130,13 @@ test('Word: edits are tracked, and a step the user skips does not run', options,
   assert.deepEqual(pane.problems, []);
 });
 
+test('a long step result reaches Claude whole', options, async (t) => {
+  const app = await start(t);
+  const pane = await app.open({ host: 'Word', setup: "window.doc = fakeWord(['Hello']);" });
+  const [, second] = await pane.ask('read it all', { summary: 'Reading', edits: false, code: "return 'Đơn hàng số 12. '.repeat(3700)" }, 'Read.');
+  assert.equal(stepResult(second).text, 'Đơn hàng số 12. '.repeat(3700));
+});
+
 test('Stop reaches Claude, trouble with the API is shown, and the chat goes on after both', options, async (t) => {
   const app = await start(t);
   const pane = await app.open({ host: 'Word', setup: "window.doc = fakeWord(['Hello']);" });

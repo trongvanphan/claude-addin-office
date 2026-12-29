@@ -176,6 +176,41 @@ test('restore puts a moved slide back, and slides stay in place when nothing was
   assert.deepEqual(await titles(deck), ['A', 'B', 'C']);
 });
 
+test('restore keeps the order when slides were deleted or moved in several steps', async () => {
+  const move = (id, to) => `await PowerPoint.run(async (c) => { c.presentation.slides.getItem('${id}').moveTo(${to}); await c.sync(); })`;
+  const one = (code, id) => [code, [id]];
+  for (const [name, steps, failInsert] of [
+    ['B, then C', [one(DELETE('257#'), '257#'), one(DELETE('258#'), '258#')]],
+    ['C, then B', [one(DELETE('258#'), '258#'), one(DELETE('257#'), '257#')]],
+    ['A, then a new slide, then B', [one(DELETE('256#'), '256#'), [ADD, []], one(DELETE('257#'), '257#')]],
+    ['A moved to the end, then B changed', [one(move('256#', 4), '256#'), one(setText('257#', 'B2'), '257#')]],
+    ['E moved to the front, then A changed', [one(move('260#', 0), '260#'), one(setText('256#', 'A2'), '256#')]],
+    ['B and C, and the first try to restore fails', [[DELETE('257#', '258#'), ['257#', '258#']]], 2],
+  ]) {
+    const deck = await deckOf(['A', 'B', 'C', 'D', 'E']);
+    const undo = await turn(steps);
+    if (failInsert) { deck.failInsert = failInsert; await assert.rejects(undo.restore()); }
+    await undo.restore();
+    assert.deepEqual(await titles(deck), ['A', 'B', 'C', 'D', 'E'], name);
+  }
+});
+
+test('one slide that cannot be copied does not take the others along', async () => {
+  const deck = await deckOf(['A', 'B', 'C']);
+  deck.noExport = ['257#'];
+  const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
+  const ids = ['256#', '257#', '258#'];
+  assert.deepEqual(await undo.before(ids, ''), ['257#']);
+  assert.equal(undo.lost, 0, 'nothing is lost until the step has run');
+  for (const id of ids) await runStep(setText(id, 'new'), [id]);
+  await undo.after();
+  deck.noExport = [];
+  assert.deepEqual(await undo.before(ids, ''), [], 'a later copy would hold the change');
+  assert.equal(undo.lost, 1);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'new', 'C']);
+});
+
 test('a slide id that is not in the deck stops the step, because it could not be restored', async () => {
   await deckOf(['A']);
   const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint);
@@ -190,11 +225,11 @@ test('a copy that comes too late is not taken for the original', async () => {
   let slow = true;
   globalThis.PowerPoint.run = async (batch) => { const r = await run(batch); if (slow) await new Promise((ok) => setTimeout(ok, 40)); return r; };
   const undo = globalThis.slideTools.makeUndo(globalThis.PowerPoint, 60);
-  await undo.before(ids, ''); // time runs out during the copies
+  const first = (await undo.before(ids, '')).length; // time runs out during the copies
   slow = false;
-  const first = undo.lost;
   for (const [i, id] of ids.entries()) await runStep(setText(id, `new ${i}`), [id]);
   await new Promise((ok) => setTimeout(ok, 120));
+  await undo.after();
   assert.ok(first > 0);
   assert.equal(undo.lost, first);
   if (undo.any) await undo.restore();
@@ -214,4 +249,32 @@ test('after Stop nothing more reaches the document, also from code without its o
   await new Promise((ok) => setTimeout(ok, 120));
   assert.equal(deck.slides.length, left);
   assert.ok(left >= 2, `${left} left`);
+});
+
+test('work that the code does not wait for is finished before the step ends, or never', async () => {
+  const each = (wait) => `await PowerPoint.run(async (c) => { ['256#', '257#'].forEach(async (id) => { try { const s = c.presentation.slides.getItem(id); s.load('id'); await c.sync(); ${wait} s.delete(); await c.sync(); } catch (e) { refused.push(e.message); } }); })`;
+  globalThis.refused = [];
+  let deck = await deckOf(['A', 'B', 'C']);
+  assert.equal((await runStep(each(''), ['256#', '257#'])).ok, true);
+  assert.deepEqual(await titles(deck), ['C'], 'done when the step ends');
+
+  deck = await deckOf(['A', 'B', 'C']);
+  globalThis.pause = () => new Promise((ok) => setTimeout(ok, 60));
+  await runStep(each('await pause();'), ['256#', '257#']);
+  await new Promise((ok) => setTimeout(ok, 150));
+  assert.deepEqual(await titles(deck), ['A', 'B', 'C'], 'nothing changes after the step');
+  assert.deepEqual(globalThis.refused, ['Step was stopped', 'Step was stopped']);
+});
+
+test('changes with += or Object.assign also have to name the slide', async () => {
+  await deckOf(['A']);
+  for (const change of ['shape.left += 20', 'shape.rotation = 90', 'shape.visible = false', 'Object.assign(shape, { left: 5 })']) {
+    assert.match((await runStep(`const shape = {}; ${change}`)).error, /looks like it changes slides/, change);
+  }
+  assert.equal((await runStep('const all = Object.assign({}, { a: 1 }); return all.a')).text, '1');
+});
+
+test('pictures keep their type', () => {
+  const types = toolContent({ ok: true, images: ['iVBORw0KGgo=', '/9j/4AAQ', 'R0lGODlh', 'UklGRg=='] }).content.map((c) => c.mimeType);
+  assert.deepEqual(types, ['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 });

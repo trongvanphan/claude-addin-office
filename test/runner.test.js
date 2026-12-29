@@ -75,6 +75,7 @@ test('values, errors, images and enums come back', async () => {
   assert.equal((await runCode('return { a: 1, k: PowerPoint.Kind }', opts)).text, '{"a":1,"k":"enum"}');
   assert.equal((await runCode('return 1 +', opts)).ok, false);
   assert.deepEqual((await runCode('return { image: "data:image/png;base64,QUJD" }', opts)).images, ['QUJD']);
+  assert.deepEqual((await runCode('return { image: "data:image/jpeg;base64,QUJD" }', opts)).images, ['QUJD']);
   assert.deepEqual(await runCode('return { image: "QUJD", size: 2 }', opts), { ok: true, text: '{"size":2}', images: ['QUJD'] });
 });
 

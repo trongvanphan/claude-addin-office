@@ -88,7 +88,7 @@
       const slide = (id) => proxy(async () => ({ id: deck.slides[find(id)].id, index: find(id) }), {
         shapes: shapes(id),
         slideMaster: proxy(async () => ({ id: 'master' }), { layouts: proxy(async () => { if (!deck.layouts) throw new Error('Slide does not have a Layout'); return { items: deck.layouts }; }) }),
-        exportAsBase64: () => result(async () => deck.slides[find(id)].base64),
+        exportAsBase64: () => result(async () => { if (deck.noExport?.includes(id)) throw new Error('GeneralException'); return deck.slides[find(id)].base64; }),
         getImageAsBase64: () => result(async () => { const s = deck.slides[find(id)]; return deck.render ? deck.render(s.base64) : deck.picture; }),
         delete: () => later(async () => { deck.log.push(`delete ${id}`); deck.slides.splice(find(id), 1); }),
         moveTo: (index) => later(async () => { const [s] = deck.slides.splice(find(id), 1); deck.slides.splice(index, 0, s); }),

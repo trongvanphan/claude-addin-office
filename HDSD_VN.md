@@ -95,7 +95,7 @@ npm run autostart
 
 Thấy dòng `Claude-office is running` là có thể đóng Terminal. Từ giờ server tự chạy mỗi khi bạn đăng nhập máy, và tự chạy lại nếu bị lỗi. macOS có thể báo vừa thêm một mục chạy nền; mục này có thể mang tên **node**.
 
-Muốn tắt thì chạy `npm run autostart off`.
+Server chạy từ một bản sao khoảng 350 MB trong thư mục Library. Muốn tắt thì chạy `npm run autostart off`; lệnh này xoá luôn bản sao.
 
 **Muốn tự bật bằng tay?** Mỗi lần dùng, chạy `npm start` và để nguyên cửa sổ đó. Nhấn `Ctrl + C` để tắt. Chỉ chọn một trong hai cách, đừng dùng cả hai.
 
@@ -205,9 +205,10 @@ Nút **Track changes** dưới ô nhập được bật sẵn. Khi đó mọi ch
 - Chỉ hoàn tác được yêu cầu sửa slide gần nhất. Nút mất đi khi có yêu cầu mới sửa slide, khi bạn mở chat mới hoặc đóng khung chat.
 - Phần bạn tự sửa trên chính các slide đó sau yêu cầu cũng mất theo. Slide bạn tự thêm thì vẫn còn, trừ khi bạn thêm đúng lúc Claude cũng đang thêm slide.
 - Comment và vài thứ đi kèm trên slide được trả lại có thể bị mất, vì PowerPoint đặt lại một bản sao.
+- Nếu PowerPoint không sao lưu được một slide, khung chat sẽ hỏi bạn trước khi Claude xoá gì trên slide đó, và báo khi slide đó không trả lại được.
 - Cần PowerPoint bản mới hoặc PowerPoint trên web.
 
-**Word:** từ chối các gợi ý, xem [Duyệt thay đổi trong Word](#duyệt-thay-đổi-trong-word). **Excel:** nhấn `⌘ + Z`, nhấn nhiều lần nếu Claude đã chạy nhiều bước.
+**Word:** từ chối các gợi ý, xem [Duyệt thay đổi trong Word](#duyệt-thay-đổi-trong-word). **Excel:** nhấn `⌘ + Z`, nhấn nhiều lần nếu Claude đã chạy nhiều bước. Riêng việc xoá hoặc nhân bản cả một sheet thì Excel không hoàn tác được, kể cả những bước trước đó, nên hãy lưu một bản sao trước.
 
 ### Vẽ sơ đồ trong PowerPoint
 
@@ -260,6 +261,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 - **Phần Claude đọc và mọi file bạn đính kèm sẽ được gửi tới Anthropic** qua tài khoản của bạn. Đừng dùng với tài liệu bạn không được phép gửi ra ngoài.
 - **Lịch sử chat nằm trên máy bạn** và có thể chứa nội dung tài liệu. Các cuộc chat hiện trong khung, của 200 file gần nhất, nằm trong `~/Library/Application Support/claude-office`. Bấm **+** để xoá cuộc chat của file đang mở. Claude Code giữ một bản riêng trong `~/.claude/projects`.
 - **Claude trong khung chat chỉ làm việc với tài liệu đang mở.** Ngoài file bạn đính kèm, nó không đọc được file khác. Nó cũng không chạy được lệnh và không dùng được connector.
+- **Đừng dùng trên máy Mac có nhiều người dùng chung.** Khi server đang chạy, tài khoản khác trên cùng máy có thể truy cập và dùng gói Claude của bạn. Máy khác thì không vào được.
 - **Cẩn thận với file lạ.** Tài liệu có thể chứa câu chữ nhằm đánh lừa AI. Hãy chọn **Ask before every step**.
 
 ## 9. Xử lý lỗi

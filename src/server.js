@@ -2,10 +2,10 @@ import { createServer } from 'node:https';
 import { existsSync, readFileSync } from 'node:fs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { extname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { runTurn } from './agent.js';
 import { makeHistory } from './history.js';
-import { workspace } from './home.js';
+import { isStarted, workspace } from './home.js';
 
 export const PORT = Number(process.env.CLAUDE_OFFICE_PORT) || 52391; // also written in manifest.xml
 const root = new URL('../', import.meta.url);
@@ -228,7 +228,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (isStarted(import.meta.url)) {
   const key = at('certs/key.pem');
   const cert = at('certs/cert.pem');
   if (!existsSync(key) || !existsSync(cert)) {

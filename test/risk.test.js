@@ -30,6 +30,35 @@ test('deletes are asked about, unless they can be taken back', () => {
   assert.ok(findRisk({ code: 'shape.delete()' }, { ...deck, undoable: false }));
 });
 
+test('a deleted slide is found by what the name stands for', () => {
+  for (const code of [
+    "const s = c.presentation.slides.getItem('257#'); s.delete()",
+    'const s = c.presentation.slides\n  .getItem(id);\ns.shapes.load("items");\ns.delete()',
+    'slides.items.slice(3).forEach((s) => s.delete())',
+    'slides.items.filter((s) => ids.includes(s.id)).forEach((x) => x.delete())',
+    'const list = c.presentation.slides; const old = list.items.filter((x) => x.id > 3); for (const d of old) { d.shapes.load("items"); d.delete(); }',
+    'const sel = c.presentation.getSelectedSlides(); sel.items[0].delete()',
+    'slides.getItem(String(ids[0])).delete()',
+    'x.delete()',
+  ]) assert.match(findRisk({ code }, deck) || '', /deletes a slide/, code);
+  for (const code of [
+    'const s = c.presentation.slides.getItem(id).shapes; s.load("items"); s.items[0].delete()',
+    'slide.shapes.items.forEach((s) => { if (s.name === "x") s.delete(); })',
+    'const old = shapes.items.find((x) => x.name === "Old"); old.delete()',
+    'const { items } = shapes; items[0].delete()',
+    'seen.delete(id)',
+  ]) assert.equal(findRisk({ code }, deck), null, code);
+});
+
+test('what Track Changes cannot undo is asked about', () => {
+  for (const code of ['body.getTrackedChanges().rejectAll()', 'c.document.acceptAllChanges()', 'change.reject()', 'comments.items.forEach((x) => x.delete())', 'c.document.close()']) assert.match(findRisk({ code }, word) || '', /Track Changes cannot undo/, code);
+  assert.equal(findRisk({ code: "return Promise.reject(new Error('x'))" }, word), null);
+});
+
+test('words and patterns that only look like a hidden call are left alone', () => {
+  for (const code of ["r.values = [['Azure Function']]", 'const m = text.match(/[A-Z](\\d+)/); return m[1]']) assert.equal(findRisk({ code }, excel), null, code);
+});
+
 test('hidden calls and warnings from Claude always count', () => {
   for (const code of ["r['del' + 'ete']()", 'r[name](1)', 'eval("x")', 'new Function("x")', '(()=>{}).constructor("x")()']) assert.match(findRisk({ code }, word), /cannot be checked/, code);
   assert.equal(findRisk({ code: 'r.values = v', warning: ' Replaces column B ' }, excel), 'Replaces column B');

@@ -3,6 +3,7 @@
   const MAX_TOTAL = 20 * 1024 * 1024; // the server takes 30 MB, and base64 adds a third
   const MAX_TEXT = 200000; // characters for one file
   const MAX_EDGE = 2000; // pixels; Claude gains little from more
+  const SMALL = 3e6; // bytes; a picture up to this size goes as it is
 
   const PICTURES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
   const OFFICE = new Set(['docx', 'pptx', 'xlsx']);
@@ -98,17 +99,22 @@
     try { bitmap = await createImageBitmap(file); } catch { throw new Error(`${file.name} is not a picture this browser can open.`); }
     const { width, height } = bitmap;
     const scale = Math.min(1, MAX_EDGE / Math.max(width, height));
-    let data;
-    if (scale === 1 && file.size < 3e6) data = await toBase64(file);
-    else {
+    const small = scale === 1 && file.size < SMALL;
+    let blob = file;
+    if (!small || !/png|jpeg/.test(mediaType)) { // Office takes only PNG and JPEG
       const canvas = new OffscreenCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
       const pen = canvas.getContext('2d');
-      pen.fillStyle = '#fff'; // JPEG has no transparency
-      pen.fillRect(0, 0, canvas.width, canvas.height);
       pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-      data = await toBase64(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.88 }));
-      mediaType = 'image/jpeg';
+      blob = small && await canvas.convertToBlob({ type: 'image/png' });
+      if (!blob || blob.size > SMALL) {
+        pen.globalCompositeOperation = 'destination-over';
+        pen.fillStyle = '#fff'; // JPEG has no transparency
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.88 });
+      }
+      mediaType = blob.type;
     }
+    const data = await toBase64(blob);
     bitmap.close();
     return { kind: 'image', name: file.name, mediaType, data, width, height };
   }

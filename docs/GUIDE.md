@@ -94,7 +94,7 @@ npm run autostart
 
 When it says `Claude-office is running`, you can close Terminal. The server now also starts each time you log in, and restarts by itself if it crashes. macOS may show a message that a background item was added; it can appear under the name **node**.
 
-To turn this off, run `npm run autostart off`.
+It runs from a copy of about 350 MB in your Library folder. To turn it off, run `npm run autostart off`; this also removes the copy.
 
 **Prefer to start it by hand?** Run `npm start` each time instead and keep that window open. Press `Ctrl + C` to stop it. Use one way or the other, not both.
 
@@ -204,9 +204,10 @@ One message can hold up to 20 files, 20 MB together. Attached files are sent to 
 - Only the latest request that changed slides can be restored. The button is gone once a newer request changes slides, or when you start a new chat or close the pane.
 - Your own edits to the same slides after the request are lost too. Slides you added yourself stay, unless you added them at the very moment Claude was adding slides too.
 - Comments and similar extras on a restored slide may be lost, because PowerPoint puts back a copy.
+- If PowerPoint cannot copy a slide beforehand, the pane asks before Claude deletes something on it, and tells you when that slide cannot be restored.
 - It needs a recent PowerPoint or PowerPoint on the web.
 
-**Word:** reject the suggestions, see [Review changes in Word](#review-changes-in-word). **Excel:** press `⌘ + Z`, several times if Claude ran several steps.
+**Word:** reject the suggestions, see [Review changes in Word](#review-changes-in-word). **Excel:** press `⌘ + Z`, several times if Claude ran several steps. Excel cannot undo deleting or copying a whole sheet, nor anything done before that, so save a copy first.
 
 ### Draw diagrams in PowerPoint
 
@@ -259,6 +260,7 @@ The result is made of normal PowerPoint shapes, so you can still edit the text, 
 - **What Claude reads, and every file you attach, is sent to Anthropic** under your account. Do not use this with documents you may not send outside.
 - **Chat history stays on your computer** and can include document content. The chats shown in the pane, for the last 200 files, are in `~/Library/Application Support/claude-office`. Press **+** to delete the one of the open file. Claude Code keeps its own copy in `~/.claude/projects`.
 - **Claude in the pane works only on the open document.** Apart from the files you attach, it cannot read other files. It cannot run commands or use connectors.
+- **Do not use it on a Mac that you share.** While the server runs, other accounts on the same Mac could reach it and use your Claude plan. Other computers cannot.
 - **Be careful with files you do not trust.** A document can contain text meant to trick an AI. Choose **Ask before every step**.
 
 ## 9. Troubleshooting
