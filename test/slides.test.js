@@ -235,6 +235,28 @@ test('restore never removes the only version of a slide that has no copy', async
   assert.deepEqual(await titles(deck), ['A', 'Important', 'C']);
 });
 
+test('restore keeps a slide that Claude rebuilt in several steps when the old one has no copy', async () => {
+  const INSERT = ['await PowerPoint.run(async (c) => { c.presentation.insertSlidesFromBase64(redesign, { targetSlideId: "256#" }); })', []];
+  const REMOVE = [DELETE('257#'), ['257#']];
+  globalThis.redesign = await slideFile('Redesign');
+  for (const [name, steps] of [['new, then old', [INSERT, REMOVE]], ['old, then new', [REMOVE, INSERT]]]) {
+    const deck = await deckOf(['A', 'Important', 'C']);
+    deck.noExport = ['257#'];
+    const undo = await turn([...steps, [setText('258#', 'C2'), ['258#']]]);
+    assert.equal(undo.lost, 1, name);
+    await undo.restore();
+    assert.deepEqual(await titles(deck), ['A', 'Redesign', 'C'], name);
+  }
+
+  // After Stop the last delete can reach the deck a moment later than the pane looks.
+  const deck = await deckOf(['A', 'Important']);
+  deck.noExport = ['257#'];
+  const undo = await turn([[INSERT[0], ['257#']]]);
+  await runStep(...REMOVE);
+  await undo.restore();
+  assert.deepEqual(await titles(deck), ['A', 'Redesign']);
+});
+
 test('one slide that cannot be copied does not take the others along', async () => {
   const deck = await deckOf(['A', 'B', 'C']);
   deck.noExport = ['257#'];
