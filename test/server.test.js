@@ -57,9 +57,10 @@ test('bad input is refused', async () => {
   s.close();
 });
 
-test('every model in the menu is accepted, and Sonnet 5.6 is the default', async () => {
+test('every model in the menu is accepted, and Sonnet 5.6 is the default', async (t) => {
   const used = [];
   const s = await start(async ({ model }) => { used.push(model); });
+  t.after(() => s.close());
   const html = await (await fetch(s.base)).text();
   const menu = html.match(/<select id="model"[^]*?<\/select>/)[0];
   const models = [...menu.matchAll(/value="([^"]*)"/g)].map((m) => m[1]);
@@ -70,7 +71,6 @@ test('every model in the menu is accepted, and Sonnet 5.6 is the default', async
     await res.text();
   }
   assert.deepEqual(used, [...models, 'claude-sonnet-5-6']);
-  s.close();
 });
 
 test('a tool call goes to the pane and its result comes back', async () => {
