@@ -10,6 +10,7 @@ const TOOL = 'mcp__office__run_office_js';
 export async function startClaude() {
   const claude = { replies: [], asked: [], hungUp: 0 };
   const server = createServer(async (req, res) => {
+    req.setEncoding('utf8'); // otherwise a letter that is split between two chunks breaks
     let text = '';
     for await (const c of req) text += c;
     const path = req.url.split('?')[0];
