@@ -128,7 +128,7 @@ Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắ
 | 2 | Ô nhập | Gõ yêu cầu. `Enter` để gửi, `Shift + Enter` để xuống dòng |
 | 3 | Dấu **+** | Bắt đầu chat mới và xoá cuộc chat cũ khỏi khung chat. Claude sẽ quên nó |
 | 4 | Kẹp giấy | [Đính kèm file và hình](#đính-kèm-file-và-hình) |
-| 5 | Model | Chọn Opus, Sonnet hoặc Haiku. **Default** dùng model mặc định của tài khoản |
+| 5 | Model | Chọn Sonnet 5.6 (chọn sẵn), Opus 5.6 hoặc Haiku 5.5. Khung chat nhớ lựa chọn của bạn |
 | 6 | Khi nào hỏi | Claude có phải chờ bạn duyệt không, xem [Duyệt các bước](#duyệt-các-bước) |
 | 7 | Gửi / Dừng | Khi Claude đang làm, nút này thành ô vuông để dừng |
 
@@ -273,6 +273,7 @@ Kết quả là hình PowerPoint bình thường, nên bạn vẫn sửa đượ
 |---|---|
 | `Cannot reach the server` | Server chưa chạy. Chạy `npm run autostart` trong thư mục `claude-addin-office` rồi gửi lại |
 | `The server restarted` | Đóng khung chat rồi mở lại |
+| `Unknown model` | Chương trình vừa được cập nhật khi server đang chạy. Khởi động lại server, rồi đóng và mở lại khung chat |
 | `Port 52391 is in use` | Server đã chạy rồi, do tự chạy lúc đăng nhập hoặc ở một cửa sổ Terminal khác. Bạn không cần bật thêm |
 | `Claude did not start within a minute` | Kiểm tra mạng, và trả lời nếu macOS đang hiện câu hỏi nào |
 | Cập nhật xong mà không thấy gì đổi | Chạy lại `npm run autostart`, vì server chạy từ một bản sao |

@@ -47,7 +47,8 @@ const CSP = [
 ].join('; ');
 
 const HOSTS = new Set(['Word', 'Excel', 'PowerPoint']);
-const MODELS = new Set(['opus', 'sonnet', 'haiku']);
+const DEFAULT_MODEL = 'claude-sonnet-5-6';
+const MODELS = new Set(['claude-opus-5-6', DEFAULT_MODEL, 'claude-haiku-5-5']); // also written in public/index.html
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const MAX_BODY = 30 * 1024 * 1024;
 
@@ -158,7 +159,7 @@ export function makeHandler({ port = PORT, run = runTurn, chats = join(workspace
         fork: record.fork,
         attachments,
         track: b.track === true,
-        model: b.model || undefined,
+        model: b.model || DEFAULT_MODEL,
         sessionId: b.sessionId || undefined,
         abortController, send, callPane,
       });

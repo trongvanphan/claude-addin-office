@@ -57,6 +57,22 @@ test('bad input is refused', async () => {
   s.close();
 });
 
+test('every model in the menu is accepted, and Sonnet 5.6 is the default', async (t) => {
+  const used = [];
+  const s = await start(async ({ model }) => { used.push(model); });
+  t.after(() => s.close());
+  const html = await (await fetch(s.base)).text();
+  const menu = html.match(/<select id="model"[^]*?<\/select>/)[0];
+  const models = [...menu.matchAll(/value="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(models, ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']);
+  for (const model of [...models, undefined]) {
+    const res = await s.post('/api/chat', { ...msg, model });
+    assert.equal(res.status, 200, model);
+    await res.text();
+  }
+  assert.deepEqual(used, [...models, 'claude-sonnet-5-6']);
+});
+
 test('a tool call goes to the pane and its result comes back', async () => {
   const s = await start(async ({ send, callPane }) => {
     const r = await callPane({ id: 'a1', summary: 's', code: 'return 1' });

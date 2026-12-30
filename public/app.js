@@ -476,11 +476,17 @@ $('new').addEventListener('click', async () => {
 
 // Before there were three choices, "ask" was on or off.
 try { if (localStorage.getItem('ask') === 'true' && !localStorage.getItem('approve')) localStorage.setItem('approve', '"all"'); } catch { /* no storage */ }
+// Before the menu named versions, it saved only the family. "Default" was saved as "" and is Sonnet now.
+try {
+  const now = { '""': 'claude-sonnet-5-6', '"opus"': 'claude-opus-5-6', '"sonnet"': 'claude-sonnet-5-6', '"haiku"': 'claude-haiku-5-5' }[localStorage.getItem('model')];
+  if (now) localStorage.setItem('model', JSON.stringify(now));
+} catch { /* no storage */ }
 // Remember the settings. Some browsers block storage inside Office on the web.
 for (const [id, prop] of [['model', 'value'], ['approve', 'value'], ['track', 'checked']]) {
   try {
     const saved = JSON.parse(localStorage.getItem(id));
-    if (saved !== null) $(id)[prop] = saved;
+    const known = $(id).tagName !== 'SELECT' || [...$(id).options].some((o) => o.value === saved); // a later version may drop a choice
+    if (saved !== null && known) $(id)[prop] = saved;
   } catch { /* keep the default */ }
   $(id).addEventListener('change', () => {
     try { localStorage.setItem(id, JSON.stringify($(id)[prop])); } catch { /* not remembered */ }
