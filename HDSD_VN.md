@@ -128,7 +128,7 @@ Không thấy **Upload My Add-in** nghĩa là công ty bạn có thể đã tắ
 | 2 | Ô nhập | Gõ yêu cầu. `Enter` để gửi, `Shift + Enter` để xuống dòng |
 | 3 | Dấu **+** | Bắt đầu chat mới và xoá cuộc chat cũ khỏi khung chat. Claude sẽ quên nó |
 | 4 | Kẹp giấy | [Đính kèm file và hình](#đính-kèm-file-và-hình) |
-| 5 | Model | Chọn Opus, Sonnet hoặc Haiku. **Default** dùng model mặc định của tài khoản |
+| 5 | Model | Chọn Sonnet 5.6 (chọn sẵn), Opus 5.6 hoặc Haiku 5.5. Khung chat nhớ lựa chọn của bạn |
 | 6 | Khi nào hỏi | Claude có phải chờ bạn duyệt không, xem [Duyệt các bước](#duyệt-các-bước) |
 | 7 | Gửi / Dừng | Khi Claude đang làm, nút này thành ô vuông để dừng |
 

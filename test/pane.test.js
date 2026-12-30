@@ -358,3 +358,12 @@ test('before Restore, the user hears what it cannot bring back', options, async 
   await pane.until("document.querySelector('.restore button')");
   assert.equal(await pane.ev("document.querySelector('.restore:last-child').innerText.trim()"), 'Restore slides', 'a new slide has no comments to lose');
 });
+
+test('the model menu starts on Sonnet 5.6 and keeps a choice saved by an older version', options, async () => {
+  for (const [saved, shown] of [[null, 'Sonnet 5.6'], ['""', 'Sonnet 5.6'], ['"opus"', 'Opus 5.6'], ['"haiku"', 'Haiku 5.5'], ['"claude-opus-5-6"', 'Opus 5.6'], ['"claude-gone-1"', 'Sonnet 5.6']]) {
+    const pane = await openPane({ setup: saved === null ? '' : `localStorage.setItem('model', ${JSON.stringify(saved)});` });
+    try {
+      assert.equal(await pane.ev("document.getElementById('model').selectedOptions[0]?.text"), shown, String(saved));
+    } finally { await pane.close(); }
+  }
+});

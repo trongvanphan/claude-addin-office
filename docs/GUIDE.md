@@ -127,7 +127,7 @@ If there is no **Upload My Add-in**, your organization may have turned it off. A
 | 2 | Message box | Type a request. `Enter` sends, `Shift + Enter` adds a line |
 | 3 | **+** | Starts a new chat and removes the old one from the pane. Claude forgets it |
 | 4 | Paperclip | [Attaches files and pictures](#attach-files-and-pictures) |
-| 5 | Model | Opus, Sonnet or Haiku. **Default** uses your account's default |
+| 5 | Model | Sonnet 5.6 (already chosen), Opus 5.6 or Haiku 5.5. The pane remembers your choice |
 | 6 | When to ask | Whether Claude waits for your approval, see [Approve steps](#approve-steps) |
 | 7 | Send / Stop | While Claude works, this becomes a square that stops it |
 
